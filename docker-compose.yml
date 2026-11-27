@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: webtexno_crm_db
+    restart: always
+    environment:
+      POSTGRES_DB: webtexno_crm
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: webtexno_crm_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: webtexno_crm_backend
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      SECRET_KEY: django-insecure-webtexno-mini-crm-secret-prod-2026
+      DEBUG: "False"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,backend,frontend,0.0.0.0"
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: webtexno_crm
+      DB_USER: postgres
+      DB_PASSWORD: postgrespassword
+      DB_HOST: db
+      DB_PORT: 5432
+      USE_SQLITE: "False"
+      USE_REDIS_CACHE: "True"
+      REDIS_URL: redis://redis:6379/1
+      JWT_SECRET_KEY: webtexno-jwt-secret-key-prod-2026
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: webtexno_crm_frontend
+    restart: always
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
+  redis_data:

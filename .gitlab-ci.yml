@@ -1,0 +1,38 @@
+stages:
+  - test
+  - build
+
+variables:
+  DOCKER_DRIVER: overlay2
+
+backend_test:
+  stage: test
+  image: python:3.13-slim
+  before_script:
+    - cd backend
+    - apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev
+    - pip install -r requirements.txt
+  script:
+    - python manage.py check
+    - python manage.py test
+
+frontend_test:
+  stage: test
+  image: node:20-alpine
+  before_script:
+    - cd frontend
+    - npm ci || npm install
+  script:
+    - npm run build
+
+docker_compose_validate:
+  stage: build
+  image: docker:24
+  services:
+    - docker:dind
+  script:
+    - docker compose config
+  only:
+    - main
+    - develop
+    - merge_requests
