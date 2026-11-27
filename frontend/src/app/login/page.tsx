@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,6 +17,7 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -25,6 +26,17 @@ export default function LoginPage() {
       password: '',
     },
   });
+
+  // Brauzer kesh yoki autofill-ni majburiy tozalash (inputlar mutlaqo bo'sh turishi uchun)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      reset({
+        email: '',
+        password: '',
+      });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [reset]);
 
   const onSubmit = async (data: LoginInput) => {
     try {
@@ -60,7 +72,30 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" autoComplete="off">
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            autoComplete="off"
+            data-lpignore="true"
+            className="space-y-4"
+          >
+            {/* Chrome autofill decoy trap */}
+            <input
+              type="text"
+              name="fake_prevent_login_email"
+              tabIndex={-1}
+              autoComplete="off"
+              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+              aria-hidden="true"
+            />
+            <input
+              type="password"
+              name="fake_prevent_login_pass"
+              tabIndex={-1}
+              autoComplete="new-password"
+              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+              aria-hidden="true"
+            />
+
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                 Elektron pochta (Email)
@@ -69,7 +104,8 @@ export default function LoginPage() {
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
-                  autoComplete="off"
+                  autoComplete="new-password"
+                  data-lpignore="true"
                   {...register('email')}
                   placeholder="nomzod@webtexno.uz"
                   className={`w-full bg-[#070b14] border ${
@@ -93,6 +129,7 @@ export default function LoginPage() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
+                  data-lpignore="true"
                   {...register('password')}
                   placeholder="••••••••"
                   className={`w-full bg-[#070b14] border ${

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,6 +17,7 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -29,6 +30,21 @@ export default function RegisterPage() {
       confirmPassword: '',
     },
   });
+
+  // Brauzer kesh yoki autofill-ni majburiy tozalash (inputlar mutlaqo bo'sh turishi uchun)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      reset({
+        first_name: '',
+        last_name: '',
+        email: '',
+        phone: '',
+        password: '',
+        confirmPassword: '',
+      });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [reset]);
 
   const onSubmit = async (data: RegisterInput) => {
     try {
@@ -67,7 +83,30 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            autoComplete="off"
+            data-lpignore="true"
+            className="space-y-3.5"
+          >
+            {/* Brauzer avtomatik to'ldiruvchilarini (Chrome autofill trap) to'xtatish uchun yashirin qopqon */}
+            <input
+              type="text"
+              name="fake_prevent_autofill_email"
+              tabIndex={-1}
+              autoComplete="off"
+              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+              aria-hidden="true"
+            />
+            <input
+              type="password"
+              name="fake_prevent_autofill_password"
+              tabIndex={-1}
+              autoComplete="new-password"
+              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+              aria-hidden="true"
+            />
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
@@ -77,6 +116,7 @@ export default function RegisterPage() {
                   <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    autoComplete="off"
                     {...register('first_name')}
                     placeholder="Ism"
                     className="w-full bg-[#070b14] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
@@ -89,6 +129,7 @@ export default function RegisterPage() {
                 </label>
                 <input
                   type="text"
+                  autoComplete="off"
                   {...register('last_name')}
                   placeholder="Familiya"
                   className="w-full bg-[#070b14] border border-slate-800 rounded-xl px-3.5 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
@@ -104,6 +145,8 @@ export default function RegisterPage() {
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
+                  autoComplete="new-password"
+                  data-lpignore="true"
                   {...register('email')}
                   placeholder="xodim@webtexno.uz"
                   className={`w-full bg-[#070b14] border ${
@@ -124,6 +167,7 @@ export default function RegisterPage() {
                 <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="tel"
+                  autoComplete="off"
                   {...register('phone')}
                   placeholder="+998 90 123 45 67"
                   className="w-full bg-[#070b14] border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
@@ -139,6 +183,8 @@ export default function RegisterPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  data-lpignore="true"
                   {...register('password')}
                   placeholder="Kamida 6 belgi"
                   className={`w-full bg-[#070b14] border ${
@@ -167,6 +213,8 @@ export default function RegisterPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  data-lpignore="true"
                   {...register('confirmPassword')}
                   placeholder="Parolni qayta kiriting"
                   className={`w-full bg-[#070b14] border ${
