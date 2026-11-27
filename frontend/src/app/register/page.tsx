@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { registerSchema, RegisterInput } from '@/lib/validations';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
-import { Building2, Eye, EyeOff, Lock, Mail, User, Phone, AlertCircle, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User as UserIcon, Phone, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -47,35 +47,18 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-[#070b14] flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      {/* Background ambient lighting effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-tr from-blue-600/15 via-indigo-600/10 to-transparent rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-20 -left-20 w-[400px] h-[400px] bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-gradient-to-tr from-blue-600/15 via-indigo-600/10 to-transparent rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-[440px] relative z-10">
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-3 group">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform duration-300">
-              <Building2 className="w-6 h-6 text-white" />
-            </div>
-            <div className="text-left">
-              <span className="font-extrabold text-xl tracking-tight text-white block">
-                Webtexno
-              </span>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-blue-400 block -mt-0.5">
-                Mini CRM
-              </span>
-            </div>
-          </Link>
-          <h2 className="mt-6 text-2xl font-bold text-white tracking-tight">
+      <div className="w-full max-w-[420px] relative z-10">
+        <div className="text-center mb-6">
+          <h2 className="text-2xl font-bold text-white tracking-tight">
             Ro‘yxatdan o‘tish
           </h2>
           <p className="mt-1 text-xs text-slate-400">
-            Yangi xodim sifatida platformaga ulanish
+            Yangi xodim sifatida hisob yaratish
           </p>
         </div>
 
-        {/* Card */}
         <div className="bg-[#0d1322]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-black/60 relative">
           {error && (
             <div className="mb-5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs flex items-center gap-2.5">
@@ -91,12 +74,12 @@ export default function RegisterPage() {
                   Ism
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     {...register('first_name')}
                     placeholder="Ism"
-                    className="w-full bg-[#070b14] border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                    className="w-full bg-[#070b14] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                   />
                 </div>
               </div>
@@ -108,7 +91,7 @@ export default function RegisterPage() {
                   type="text"
                   {...register('last_name')}
                   placeholder="Familiya"
-                  className="w-full bg-[#070b14] border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  className="w-full bg-[#070b14] border border-slate-800 rounded-xl px-3.5 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 />
               </div>
             </div>
@@ -125,7 +108,7 @@ export default function RegisterPage() {
                   placeholder="xodim@webtexno.uz"
                   className={`w-full bg-[#070b14] border ${
                     errors.email ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-800'
-                  } rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  } rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
               </div>
               {errors.email && (
@@ -143,7 +126,7 @@ export default function RegisterPage() {
                   type="tel"
                   {...register('phone')}
                   placeholder="+998 90 123 45 67"
-                  className="w-full bg-[#070b14] border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                  className="w-full bg-[#070b14] border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 />
               </div>
             </div>
@@ -160,12 +143,13 @@ export default function RegisterPage() {
                   placeholder="Kamida 6 belgi"
                   className={`w-full bg-[#070b14] border ${
                     errors.password ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-800'
-                  } rounded-xl pl-10 pr-10 py-2.5 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  } rounded-xl pl-10 pr-10 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition"
+                  aria-label="Parolni ko'rsatish"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -187,7 +171,7 @@ export default function RegisterPage() {
                   placeholder="Parolni qayta kiriting"
                   className={`w-full bg-[#070b14] border ${
                     errors.confirmPassword ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-800'
-                  } rounded-xl pl-10 pr-4 py-2.5 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
+                  } rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all`}
                 />
               </div>
               {errors.confirmPassword && (
@@ -212,8 +196,7 @@ export default function RegisterPage() {
           </form>
         </div>
 
-        {/* Footer Link */}
-        <p className="mt-6 text-center text-xs text-slate-400 font-medium">
+        <p className="mt-5 text-center text-xs text-slate-400 font-medium">
           Allaqachon hisobingiz bormi?{' '}
           <Link href="/login" className="text-blue-400 hover:text-blue-300 font-semibold transition">
             Kirish
