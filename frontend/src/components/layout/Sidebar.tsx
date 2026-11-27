@@ -87,7 +87,7 @@ export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
           {/* Brand header */}
           <div className="h-18 flex items-center justify-between px-5 py-4 border-b border-slate-800/80">
             <Link href="/dashboard" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform duration-300">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform duration-300">
                 <Building2 className="w-5 h-5 text-white" />
               </div>
               <div>
@@ -97,9 +97,6 @@ export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
                   </span>
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 </div>
-                <span className="text-[10px] font-bold tracking-wider uppercase bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent block -mt-0.5">
-                  Mini CRM v2.0
-                </span>
               </div>
             </Link>
             <button

@@ -60,7 +60,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" autoComplete="off">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                 Elektron pochta (Email)
@@ -69,6 +69,7 @@ export default function LoginPage() {
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
+                  autoComplete="off"
                   {...register('email')}
                   placeholder="nomzod@webtexno.uz"
                   className={`w-full bg-[#070b14] border ${
@@ -91,6 +92,7 @@ export default function LoginPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   {...register('password')}
                   placeholder="••••••••"
                   className={`w-full bg-[#070b14] border ${

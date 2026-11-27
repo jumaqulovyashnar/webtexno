@@ -5,19 +5,19 @@
 @tailwind utilities;
 
 :root {
-  --background: #070b14;
-  --surface: #0d1322;
-  --surface-card: #111a30;
-  --surface-border: #1e2942;
+  --background: #060911;
+  --surface: #0c1220;
+  --surface-card: #10182c;
+  --surface-border: #1b263e;
 }
 
 body {
   color: #f1f5f9;
-  background-color: #070b14;
+  background-color: #060911;
   background-image: 
-    radial-gradient(at 15% 15%, rgba(37, 99, 235, 0.12) 0px, transparent 45%),
-    radial-gradient(at 85% 85%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, rgba(14, 165, 233, 0.05) 0px, transparent 60%);
+    radial-gradient(at 20% 15%, rgba(37, 99, 235, 0.12) 0px, transparent 50%),
+    radial-gradient(at 80% 25%, rgba(99, 102, 241, 0.10) 0px, transparent 50%),
+    radial-gradient(at 50% 75%, rgba(14, 165, 233, 0.08) 0px, transparent 60%);
   background-attachment: fixed;
   font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   letter-spacing: -0.011em;
@@ -25,6 +25,97 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Modern Isometric & 2D Grid Background */
+.bg-grid-pattern {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+.bg-radial-hero {
+  background: radial-gradient(circle at 50% 30%, rgba(37, 99, 235, 0.15), transparent 70%);
+}
+
+/* 3D Perspective & Card Depth Classes */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.screen-preview-3d {
+  transform: perspective(1200px) rotateX(9deg) rotateY(-3deg) rotateZ(0.5deg);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.8), 0 0 40px -10px rgba(59, 130, 246, 0.25);
+}
+
+.screen-preview-3d:hover {
+  transform: perspective(1200px) rotateX(1deg) rotateY(0deg) rotateZ(0deg) translateY(-8px);
+  box-shadow: 0 35px 90px -15px rgba(0, 0, 0, 0.9), 0 0 60px -5px rgba(59, 130, 246, 0.35);
+}
+
+/* Keyframe Animations */
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-16px) rotate(2deg);
+  }
+}
+
+@keyframes float-reverse {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(14px) rotate(-2deg);
+  }
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.08);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 7s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: float-reverse 8s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+  animation: spin-slow 25s linear infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 5s ease-in-out infinite;
 }
 
 /* Chrome / Safari / Edge Autofill dark mode styling */
@@ -36,7 +127,7 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: #f8fafc !important;
   caret-color: #60a5fa !important;
   transition: background-color 99999s ease-in-out 0s;
-  box-shadow: inset 0 0 0px 1000px #090d16 !important;
+  box-shadow: inset 0 0 0px 1000px #070b14 !important;
   border-color: #3b82f6 !important;
 }
 
@@ -47,7 +138,7 @@ input:-webkit-autofill:active {
 }
 
 ::-webkit-scrollbar-track {
-  background: #080c18;
+  background: #060911;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -61,14 +152,14 @@ input:-webkit-autofill:active {
 
 /* Glassmorphism helpers */
 .glass-panel {
-  background: rgba(13, 19, 34, 0.75);
+  background: rgba(12, 18, 32, 0.8);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .glass-input {
-  background: rgba(9, 13, 22, 0.85);
+  background: rgba(7, 11, 20, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.1);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
