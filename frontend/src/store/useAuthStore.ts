@@ -19,6 +19,18 @@ export const useAuthStore = create<AuthState>((set) => ({
   error: null,
 
   initAuth: async () => {
+    // Agar foydalanuvchi tizimga kirmagan (token yo'q) bo'lsa, /auth/me/ ga ortiqcha 401 so'rov yubormaymiz
+    if (typeof window === 'undefined') {
+      set({ isLoading: false });
+      return;
+    }
+
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      set({ user: null, isLoading: false, error: null });
+      return;
+    }
+
     try {
       set({ isLoading: true, error: null });
       const cached = authApi.getCurrentUser();
@@ -28,6 +40,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       const me = await authApi.getMe();
       set({ user: me, isLoading: false });
     } catch {
+      authApi.clearTokens();
       set({ user: null, isLoading: false });
     }
   },
