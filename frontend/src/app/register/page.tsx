@@ -2,59 +2,46 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/context/AuthContext';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { registerSchema, RegisterInput } from '@/lib/validations';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useRouter } from 'next/navigation';
 import { Building2, Eye, EyeOff, Lock, Mail, User, Phone, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function RegisterPage() {
-  const { register } = useAuth();
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    first_name: '',
-    last_name: '',
-    phone: '',
-  });
+  const router = useRouter();
+  const { register: storeRegister, isLoading, error } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<RegisterInput>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      password: '',
+      confirmPassword: '',
+    },
+  });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!formData.email.trim() || !formData.password) {
-      setError('Email va parol kiritilishi shart.');
-      return;
-    }
-
-    if (formData.password.length < 6) {
-      setError('Parol kamida 6 ta belgidan iborat bo‘lishi lozim.');
-      return;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      setError('Kiritilgan parollar bir-biriga mos kelmadi.');
-      return;
-    }
-
+  const onSubmit = async (data: RegisterInput) => {
     try {
-      setLoading(true);
-      await register({
-        email: formData.email.trim(),
-        password: formData.password,
-        first_name: formData.first_name.trim(),
-        last_name: formData.last_name.trim(),
-        phone: formData.phone.trim(),
+      await storeRegister({
+        email: data.email.trim(),
+        password: data.password,
+        first_name: data.first_name?.trim(),
+        last_name: data.last_name?.trim(),
+        phone: data.phone?.trim(),
       });
-    } catch (err: any) {
-      setError(err.message || 'Ro‘yxatdan o‘tishda xatolik yuz berdi.');
-    } finally {
-      setLoading(false);
+      router.push('/dashboard');
+    } catch {
+      // error handled in zustand store
     }
   };
 
@@ -93,7 +80,7 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -103,11 +90,9 @@ export default function RegisterPage() {
                   <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    name="first_name"
-                    value={formData.first_name}
-                    onChange={handleChange}
+                    {...register('first_name')}
                     placeholder="Ism"
-                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
                   />
                 </div>
               </div>
@@ -117,11 +102,9 @@ export default function RegisterPage() {
                 </label>
                 <input
                   type="text"
-                  name="last_name"
-                  value={formData.last_name}
-                  onChange={handleChange}
+                  {...register('last_name')}
                   placeholder="Familiya"
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
                 />
               </div>
             </div>
@@ -134,14 +117,16 @@ export default function RegisterPage() {
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
+                  {...register('email')}
                   placeholder="nomzod@webtexno.uz"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.email ? 'border-rose-500' : 'border-slate-700/80'
+                  } rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition`}
                 />
               </div>
+              {errors.email && (
+                <p className="text-[11px] text-rose-400 mt-1">{errors.email.message}</p>
+              )}
             </div>
 
             <div>
@@ -152,11 +137,9 @@ export default function RegisterPage() {
                 <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
+                  {...register('phone')}
                   placeholder="+998 90 123 45 67"
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
                 />
               </div>
             </div>
@@ -169,12 +152,11 @@ export default function RegisterPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
+                  {...register('password')}
                   placeholder="Kamida 6 belgi"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-10 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.password ? 'border-rose-500' : 'border-slate-700/80'
+                  } rounded-xl pl-10 pr-10 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition`}
                 />
                 <button
                   type="button"
@@ -184,6 +166,9 @@ export default function RegisterPage() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {errors.password && (
+                <p className="text-[11px] text-rose-400 mt-1">{errors.password.message}</p>
+              )}
             </div>
 
             <div>
@@ -194,22 +179,24 @@ export default function RegisterPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
+                  {...register('confirmPassword')}
                   placeholder="Parolni qayta kiriting"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.confirmPassword ? 'border-rose-500' : 'border-slate-700/80'
+                  } rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition`}
                 />
               </div>
+              {errors.confirmPassword && (
+                <p className="text-[11px] text-rose-400 mt-1">{errors.confirmPassword.message}</p>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={isLoading}
               className="w-full mt-2 py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2"
             >
-              {loading ? (
+              {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>

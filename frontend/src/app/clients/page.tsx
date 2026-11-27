@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { clientApi } from '@/services/api';
+import { useClientStore } from '@/store/useClientStore';
+import { clientFormSchema, ClientFormInput } from '@/lib/validations';
 import { Client } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -12,66 +15,63 @@ import {
   Building,
   Phone,
   Mail,
-  MapPin,
   Edit2,
   Trash2,
   ChevronLeft,
   ChevronRight,
   X,
   AlertCircle,
-  Building2,
 } from 'lucide-react';
 
 export default function ClientsPage() {
-  const { user, isAdmin, isManager, isEmployee } = useAuth();
-  const [clients, setClients] = useState<Client[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
-  const [search, setSearch] = useState('');
-  const [ordering, setOrdering] = useState('-created_at');
+  const { isAdmin, isManager } = useAuth();
+  const {
+    clients,
+    total,
+    page,
+    pages,
+    search,
+    ordering,
+    isLoading,
+    error,
+    setSearch,
+    setOrdering,
+    setPage,
+    fetchClients,
+    createClient,
+    updateClient,
+    deleteClient,
+    clearError,
+  } = useClientStore();
 
-  // Modal holati
   const [modalOpen, setModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [formData, setFormData] = useState({
-    full_name: '',
-    company_name: '',
-    phone: '',
-    email: '',
-    address: '',
-    description: '',
-  });
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
-  const fetchClients = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await clientApi.listClients({
-        search,
-        ordering,
-        page,
-        limit: 10,
-      });
-      setClients(res.items);
-      setTotal(res.total);
-      setPages(res.pages);
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search, ordering, page]);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<ClientFormInput>({
+    resolver: zodResolver(clientFormSchema),
+    defaultValues: {
+      full_name: '',
+      company_name: '',
+      phone: '',
+      email: '',
+      address: '',
+      description: '',
+    },
+  });
 
   useEffect(() => {
     fetchClients();
-  }, [fetchClients]);
+  }, [fetchClients, page, ordering]);
 
   const handleOpenCreate = () => {
     setEditingClient(null);
-    setFormData({
+    clearError();
+    reset({
       full_name: '',
       company_name: '',
       phone: '',
@@ -79,13 +79,13 @@ export default function ClientsPage() {
       address: '',
       description: '',
     });
-    setFormError(null);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (client: Client) => {
     setEditingClient(client);
-    setFormData({
+    clearError();
+    reset({
       full_name: client.full_name,
       company_name: client.company_name || '',
       phone: client.phone || '',
@@ -93,32 +93,19 @@ export default function ClientsPage() {
       address: client.address || '',
       description: client.description || '',
     });
-    setFormError(null);
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-
-    if (!formData.full_name.trim()) {
-      setFormError('Mijoz ismi kiritilishi shart.');
-      return;
-    }
-
+  const onSubmit = async (data: ClientFormInput) => {
     try {
-      setSubmitting(true);
       if (editingClient) {
-        await clientApi.updateClient(editingClient.id, formData);
+        await updateClient(editingClient.id, data);
       } else {
-        await clientApi.createClient(formData);
+        await createClient(data);
       }
       setModalOpen(false);
-      fetchClients();
-    } catch (err: any) {
-      setFormError(err.message || 'Mijozni saqlashda xatolik yuz berdi.');
-    } finally {
-      setSubmitting(false);
+    } catch {
+      // error handled in store
     }
   };
 
@@ -127,8 +114,7 @@ export default function ClientsPage() {
       return;
     }
     try {
-      await clientApi.deleteClient(client.id);
-      fetchClients();
+      await deleteClient(client.id);
     } catch (err: any) {
       alert(err.message || 'O‘chirishda xatolik');
     }
@@ -149,7 +135,7 @@ export default function ClientsPage() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setPage(1);
+                fetchClients();
               }}
               placeholder="Qidiruv: ism, telefon, email, tashkilot..."
               className="w-full bg-[#0f172a] border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
@@ -183,6 +169,14 @@ export default function ClientsPage() {
           </div>
         </div>
 
+        {/* Global Error Banner */}
+        {error && (
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {/* Table Container */}
         <div className="bg-[#0f172a] border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
           <div className="overflow-x-auto">
@@ -198,7 +192,7 @@ export default function ClientsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 text-xs">
-                {loading ? (
+                {isLoading && clients.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-400">
                       <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
@@ -309,7 +303,7 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      {/* Create / Edit Modal */}
+      {/* Create / Edit Modal with React Hook Form + Zod */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0f172a] border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
@@ -325,26 +319,29 @@ export default function ClientsPage() {
               </button>
             </div>
 
-            {formError && (
+            {error && (
               <div className="m-6 mb-0 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
+                <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
                   Mijoz to‘liq ismi (F.I.SH) *
                 </label>
                 <input
                   type="text"
-                  value={formData.full_name}
-                  onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                  {...register('full_name')}
                   placeholder="Masalan: Alisher Navoiy"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.full_name ? 'border-rose-500' : 'border-slate-700'
+                  } rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500`}
                 />
+                {errors.full_name && (
+                  <p className="text-[11px] text-rose-400 mt-1">{errors.full_name.message}</p>
+                )}
               </div>
 
               <div>
@@ -353,8 +350,7 @@ export default function ClientsPage() {
                 </label>
                 <input
                   type="text"
-                  value={formData.company_name}
-                  onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
+                  {...register('company_name')}
                   placeholder="Masalan: Webtexno MCHJ"
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
@@ -367,8 +363,7 @@ export default function ClientsPage() {
                   </label>
                   <input
                     type="tel"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    {...register('phone')}
                     placeholder="+998 90 123 45 67"
                     className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
@@ -379,11 +374,15 @@ export default function ClientsPage() {
                   </label>
                   <input
                     type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    {...register('email')}
                     placeholder="mijoz@kompaniya.uz"
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className={`w-full bg-[#090d16] border ${
+                      errors.email ? 'border-rose-500' : 'border-slate-700'
+                    } rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500`}
                   />
+                  {errors.email && (
+                    <p className="text-[11px] text-rose-400 mt-1">{errors.email.message}</p>
+                  )}
                 </div>
               </div>
 
@@ -393,8 +392,7 @@ export default function ClientsPage() {
                 </label>
                 <input
                   type="text"
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  {...register('address')}
                   placeholder="Toshkent sh., Chilonzor tumani..."
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
@@ -406,8 +404,7 @@ export default function ClientsPage() {
                 </label>
                 <textarea
                   rows={3}
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  {...register('description')}
                   placeholder="Mijoz bo‘yicha eslatmalar..."
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"
                 />
@@ -423,10 +420,10 @@ export default function ClientsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={isSubmitting}
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-md shadow-blue-600/30 transition"
                 >
-                  {submitting ? 'Saqlanmoqda...' : 'Saqlash'}
+                  {isSubmitting ? 'Saqlanmoqda...' : 'Saqlash'}
                 </button>
               </div>
             </form>

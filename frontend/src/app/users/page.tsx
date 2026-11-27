@@ -2,16 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { userApi } from '@/services/api';
+import { useUserStore } from '@/store/useUserStore';
+import { userFormSchema, UserFormInput } from '@/lib/validations';
 import { User, UserRole } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import {
-  ShieldCheck,
   Plus,
   User as UserIcon,
-  Phone,
-  Mail,
   Shield,
   Briefcase,
   Check,
@@ -25,23 +25,37 @@ import {
 export default function UsersPage() {
   const { user, isAdmin } = useAuth();
   const router = useRouter();
+  const {
+    users,
+    isLoading,
+    error,
+    fetchUsers,
+    createUser,
+    updateUser,
+    toggleStatus,
+    clearError,
+  } = useUserStore();
 
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    first_name: '',
-    last_name: '',
-    phone: '',
-    role: 'employee' as UserRole,
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<UserFormInput>({
+    resolver: zodResolver(userFormSchema),
+    defaultValues: {
+      email: '',
+      first_name: '',
+      last_name: '',
+      phone: '',
+      role: 'employee',
+      password: '',
+    },
   });
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -49,80 +63,63 @@ export default function UsersPage() {
       return;
     }
     fetchUsers();
-  }, [isAdmin, router]);
-
-  const fetchUsers = async () => {
-    try {
-      setLoading(true);
-      const res = await userApi.listUsers();
-      setUsers(res);
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [isAdmin, router, fetchUsers]);
 
   const handleOpenCreate = () => {
     setEditingUser(null);
-    setFormData({
+    clearError();
+    reset({
       email: '',
-      password: '',
       first_name: '',
       last_name: '',
       phone: '',
       role: 'employee',
+      password: '',
     });
-    setFormError(null);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (targetUser: User) => {
     setEditingUser(targetUser);
-    setFormData({
+    clearError();
+    reset({
       email: targetUser.email,
-      password: '',
       first_name: targetUser.first_name || '',
       last_name: targetUser.last_name || '',
       phone: targetUser.phone || '',
       role: targetUser.role,
+      password: '',
     });
-    setFormError(null);
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-
+  const onSubmit = async (data: UserFormInput) => {
     try {
-      setSubmitting(true);
       if (editingUser) {
         const payload: any = {
-          first_name: formData.first_name,
-          last_name: formData.last_name,
-          phone: formData.phone,
-          role: formData.role,
+          first_name: data.first_name,
+          last_name: data.last_name,
+          phone: data.phone,
+          role: data.role,
         };
-        if (formData.password) {
-          payload.password = formData.password;
+        if (data.password && data.password.length >= 6) {
+          payload.password = data.password;
         }
-        await userApi.updateUser(editingUser.id, payload);
+        await updateUser(editingUser.id, payload);
       } else {
-        if (!formData.email || !formData.password) {
-          setFormError('Email va parol kiritilishi shart.');
+        if (!data.email || !data.email.includes('@')) {
+          setError('email', { message: 'Yaroqli email kiriting' });
           return;
         }
-        await userApi.createUser({
-          ...formData,
-        });
+        if (!data.password || data.password.length < 6) {
+          setError('password', { message: 'Parol kamida 6 belgidan iborat bo‘lishi lozim' });
+          return;
+        }
+        await createUser(data);
       }
       setModalOpen(false);
-      fetchUsers();
-    } catch (err: any) {
-      setFormError(err.message || 'Xatolik yuz berdi');
-    } finally {
-      setSubmitting(false);
+    } catch {
+      // error handled in store
     }
   };
 
@@ -134,8 +131,7 @@ export default function UsersPage() {
     }
 
     try {
-      const updated = await userApi.toggleStatus(targetUser.id, nextStatus);
-      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? updated : u)));
+      await toggleStatus(targetUser.id, nextStatus);
     } catch (err: any) {
       alert(err.message || 'Holatni o‘zgartirishda xatolik');
     }
@@ -187,6 +183,14 @@ export default function UsersPage() {
           </button>
         </div>
 
+        {/* Global Error Banner */}
+        {error && (
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {/* Users Table */}
         <div className="bg-[#0f172a] border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
           <div className="overflow-x-auto">
@@ -202,7 +206,7 @@ export default function UsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 text-xs">
-                {loading ? (
+                {isLoading && users.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-400">
                       Yuklanmoqda...
@@ -267,7 +271,7 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {/* Modal */}
+      {/* Modal with React Hook Form + Zod */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0f172a] border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
@@ -283,21 +287,20 @@ export default function UsersPage() {
               </button>
             </div>
 
-            {formError && (
+            {error && (
               <div className="m-6 mb-0 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
+                <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">Ism</label>
                   <input
                     type="text"
-                    value={formData.first_name}
-                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    {...register('first_name')}
                     placeholder="Ism"
                     className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   />
@@ -306,8 +309,7 @@ export default function UsersPage() {
                   <label className="block text-xs font-medium text-slate-300 mb-1">Familiya</label>
                   <input
                     type="text"
-                    value={formData.last_name}
-                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    {...register('last_name')}
                     placeholder="Familiya"
                     className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   />
@@ -321,12 +323,15 @@ export default function UsersPage() {
                   </label>
                   <input
                     type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    {...register('email')}
                     placeholder="xodim@webtexno.uz"
-                    required
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className={`w-full bg-[#090d16] border ${
+                      errors.email ? 'border-rose-500' : 'border-slate-700'
+                    } rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500`}
                   />
+                  {errors.email && (
+                    <p className="text-[11px] text-rose-400 mt-1">{String(errors.email?.message)}</p>
+                  )}
                 </div>
               )}
 
@@ -334,8 +339,7 @@ export default function UsersPage() {
                 <label className="block text-xs font-medium text-slate-300 mb-1">Telefon</label>
                 <input
                   type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  {...register('phone')}
                   placeholder="+998 90 123 45 67"
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 />
@@ -346,8 +350,7 @@ export default function UsersPage() {
                   Rolni belgilash *
                 </label>
                 <select
-                  value={formData.role}
-                  onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                  {...register('role')}
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 >
                   <option value="employee">Employee (Xodim)</option>
@@ -362,12 +365,15 @@ export default function UsersPage() {
                 </label>
                 <input
                   type="password"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  {...register('password')}
                   placeholder={editingUser ? 'O‘zgartirish uchun kiriting' : 'Kamida 6 ta belgi'}
-                  required={!editingUser}
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.password ? 'border-rose-500' : 'border-slate-700'
+                  } rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500`}
                 />
+                {errors.password && (
+                  <p className="text-[11px] text-rose-400 mt-1">{String(errors.password?.message)}</p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
@@ -380,10 +386,10 @@ export default function UsersPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={isSubmitting}
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-md shadow-blue-600/30 transition"
                 >
-                  {submitting ? 'Saqlanmoqda...' : 'Saqlash'}
+                  {isSubmitting ? 'Saqlanmoqda...' : 'Saqlash'}
                 </button>
               </div>
             </form>

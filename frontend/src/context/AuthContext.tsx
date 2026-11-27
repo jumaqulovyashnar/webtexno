@@ -1,13 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, UserRole } from '@/types';
-import { authApi } from '@/services/api';
+import React, { createContext, useContext, useEffect } from 'react';
+import { User } from '@/types';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  error: string | null;
   login: (email: string, pass: string) => Promise<void>;
   register: (params: { email: string; password: string; first_name?: string; last_name?: string; phone?: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -20,54 +21,30 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, isLoading, error, login: storeLogin, register: storeRegister, logout: storeLogout, initAuth } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const stored = authApi.getCurrentUser();
-        if (stored) {
-          setUser(stored);
-        }
-        // Haqiqiy ma'lumotni backenddan yangilash
-        const me = await authApi.getMe();
-        setUser(me);
-      } catch {
-        // Tokenda muammo bo'lsa
-      } finally {
-        setLoading(false);
-      }
-    };
     initAuth();
-  }, []);
+  }, [initAuth]);
 
   const login = async (email: string, pass: string) => {
-    const res = await authApi.login(email, pass);
-    setUser(res.user);
+    await storeLogin(email, pass);
     router.push('/dashboard');
   };
 
   const register = async (params: { email: string; password: string; first_name?: string; last_name?: string; phone?: string }) => {
-    const res = await authApi.register(params);
-    setUser(res.user);
+    await storeRegister(params);
     router.push('/dashboard');
   };
 
   const logout = async () => {
-    await authApi.logout();
-    setUser(null);
+    await storeLogout();
     router.push('/login');
   };
 
   const refreshUser = async () => {
-    try {
-      const me = await authApi.getMe();
-      setUser(me);
-    } catch {
-      // ignore
-    }
+    await initAuth();
   };
 
   const isAdmin = user?.role === 'admin';
@@ -78,7 +55,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        loading,
+        loading: isLoading,
+        error,
         login,
         register,
         logout,

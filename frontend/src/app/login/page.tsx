@@ -2,48 +2,52 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/context/AuthContext';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { loginSchema, LoginInput } from '@/lib/validations';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useRouter } from 'next/navigation';
 import { Building2, Eye, EyeOff, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const router = useRouter();
+  const { login, isLoading, error, clearError } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  });
 
-    if (!email.trim() || !password) {
-      setError('Email va parolni kiriting.');
-      return;
-    }
-
+  const onSubmit = async (data: LoginInput) => {
     try {
-      setLoading(true);
-      await login(email.trim(), password);
-    } catch (err: any) {
-      setError(err.message || 'Kirishda xatolik yuz berdi.');
-    } finally {
-      setLoading(false);
+      await login(data.email, data.password);
+      router.push('/dashboard');
+    } catch {
+      // error is handled in store
     }
   };
 
   const fillDemoAccount = (role: 'admin' | 'manager' | 'employee') => {
+    clearError();
     if (role === 'admin') {
-      setEmail('admin@webtexno.uz');
-      setPassword('admin123');
+      setValue('email', 'admin@webtexno.uz');
+      setValue('password', 'admin123');
     } else if (role === 'manager') {
-      setEmail('manager@webtexno.uz');
-      setPassword('manager123');
+      setValue('email', 'manager@webtexno.uz');
+      setValue('password', 'manager123');
     } else {
-      setEmail('employee@webtexno.uz');
-      setPassword('employee123');
+      setValue('email', 'employee@webtexno.uz');
+      setValue('password', 'employee123');
     }
-    setError(null);
   };
 
   return (
@@ -81,7 +85,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 Email manzil
@@ -90,13 +94,16 @@ export default function LoginPage() {
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  {...register('email')}
                   placeholder="nomzod@webtexno.uz"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.email ? 'border-rose-500' : 'border-slate-700/80'
+                  } rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition`}
                 />
               </div>
+              {errors.email && (
+                <p className="text-[11px] text-rose-400 mt-1">{errors.email.message}</p>
+              )}
             </div>
 
             <div>
@@ -107,11 +114,11 @@ export default function LoginPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  {...register('password')}
                   placeholder="••••••••"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+                  className={`w-full bg-[#090d16] border ${
+                    errors.password ? 'border-rose-500' : 'border-slate-700/80'
+                  } rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition`}
                 />
                 <button
                   type="button"
@@ -121,14 +128,17 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {errors.password && (
+                <p className="text-[11px] text-rose-400 mt-1">{errors.password.message}</p>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={isLoading}
               className="w-full mt-2 py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2"
             >
-              {loading ? (
+              {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>

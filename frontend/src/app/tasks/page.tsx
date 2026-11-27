@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { taskApi, clientApi, userApi } from '@/services/api';
+import { useTaskStore } from '@/store/useTaskStore';
+import { clientApi, userApi } from '@/services/api';
+import { taskFormSchema, TaskFormInput, commentFormSchema, CommentFormInput } from '@/lib/validations';
 import {
   Task,
   TaskStatus,
   TaskPriority,
   Client,
   User,
-  TaskComment,
 } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -19,15 +22,8 @@ import {
   Search,
   Calendar,
   AlertTriangle,
-  Clock,
-  User as UserIcon,
-  MessageSquare,
   Building,
-  CheckCircle2,
-  XCircle,
-  MoreVertical,
-  ChevronRight,
-  ArrowRight,
+  MessageSquare,
   Send,
   Trash2,
   X,
@@ -69,68 +65,84 @@ const KANBAN_COLUMNS: { id: TaskStatus; label: string; color: string; border: st
 ];
 
 export default function TasksPage() {
-  const { user, isAdmin, isManager, isEmployee } = useAuth();
+  const { user, isAdmin, isManager } = useAuth();
+  const {
+    tasks,
+    viewMode,
+    search,
+    statusFilter,
+    priorityFilter,
+    assignedFilter,
+    clientFilter,
+    isLoading,
+    error,
+    selectedTask,
+    comments,
+    isCommentsLoading,
+    setViewMode,
+    setSearch,
+    setStatusFilter,
+    setPriorityFilter,
+    setAssignedFilter,
+    setClientFilter,
+    resetFilters,
+    setSelectedTask,
+    fetchTasks,
+    updateStatus,
+    createTask,
+    updateTask,
+    deleteTask,
+    fetchComments,
+    createComment,
+    deleteComment,
+  } = useTaskStore();
 
-  // State
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [usersList, setUsersList] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  // View Mode: 'kanban' | 'table'
-  const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
-
-  // Filters
-  const [search, setSearch] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState<string>('');
-  const [selectedPriority, setSelectedPriority] = useState<string>('');
-  const [selectedAssigned, setSelectedAssigned] = useState<string>('');
-  const [selectedClient, setSelectedClient] = useState<string>('');
-
-  // Create / Edit Task Modal
+  // Task Modal
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [taskForm, setTaskForm] = useState({
-    title: '',
-    description: '',
-    client_id: '',
-    assigned_to_id: '',
-    priority: 'Medium' as TaskPriority,
-    due_date: '',
-  });
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  // Task Details & Comments Modal
+  // Details Modal
   const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [comments, setComments] = useState<TaskComment[]>([]);
-  const [commentText, setCommentText] = useState('');
-  const [commentLoading, setCommentLoading] = useState(false);
 
-  // Fetch Tasks
-  const fetchTasks = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await taskApi.listTasks({
-        search: search.trim() || undefined,
-        status: selectedStatus || undefined,
-        priority: selectedPriority || undefined,
-        assigned_to: selectedAssigned || undefined,
-        client: selectedClient || undefined,
-        limit: 150,
-      });
-      setTasks(res.items);
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search, selectedStatus, selectedPriority, selectedAssigned, selectedClient]);
+  // React Hook Form for Task
+  const {
+    register: registerTask,
+    handleSubmit: handleTaskSubmit,
+    reset: resetTaskForm,
+    formState: { errors: taskErrors, isSubmitting: isTaskSubmitting },
+  } = useForm<TaskFormInput>({
+    resolver: zodResolver(taskFormSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      client_id: '',
+      assigned_to_id: null,
+      priority: 'Medium',
+      due_date: null,
+    },
+  });
 
-  // Fetch auxiliary data (clients and users for assigning)
+  // React Hook Form for Comment
+  const {
+    register: registerComment,
+    handleSubmit: handleCommentSubmit,
+    reset: resetCommentForm,
+  } = useForm<CommentFormInput>({
+    resolver: zodResolver(commentFormSchema),
+    defaultValues: {
+      comment: '',
+    },
+  });
+
   useEffect(() => {
-    const fetchAuxData = async () => {
+    fetchTasks();
+  }, [fetchTasks, statusFilter, priorityFilter, assignedFilter, clientFilter]);
+
+  useEffect(() => {
+    const fetchAux = async () => {
       try {
         const clientRes = await clientApi.listClients({ limit: 100 });
         setClients(clientRes.items);
@@ -142,161 +154,83 @@ export default function TasksPage() {
         // ignore
       }
     };
-    fetchAuxData();
+    fetchAux();
   }, [isAdmin]);
 
-  useEffect(() => {
-    fetchTasks();
-  }, [fetchTasks]);
-
-  // Status change handler
-  const handleStatusChange = async (taskId: string, newStatus: TaskStatus) => {
-    try {
-      const updated = await taskApi.updateStatus(taskId, newStatus);
-      setTasks((prev) => prev.map((t) => (t.id === taskId ? updated : t)));
-      if (selectedTask && selectedTask.id === taskId) {
-        setSelectedTask(updated);
-      }
-    } catch (err: any) {
-      alert(err.message || 'Holatni o‘zgartirishda xatolik yuz berdi');
-    }
-  };
-
-  // Open Create Modal
   const handleOpenCreate = () => {
     setEditingTask(null);
-    setTaskForm({
+    resetTaskForm({
       title: '',
       description: '',
       client_id: clients.length > 0 ? clients[0].id : '',
-      assigned_to_id: user?.id || '',
+      assigned_to_id: user?.id || null,
       priority: 'Medium',
-      due_date: '',
+      due_date: null,
     });
-    setFormError(null);
     setTaskModalOpen(true);
   };
 
-  // Open Edit Modal
   const handleOpenEdit = (task: Task) => {
     setEditingTask(task);
-    setTaskForm({
+    resetTaskForm({
       title: task.title,
       description: task.description || '',
       client_id: task.client_id,
-      assigned_to_id: task.assigned_to_id || '',
+      assigned_to_id: task.assigned_to_id || null,
       priority: task.priority,
-      due_date: task.due_date ? task.due_date.substring(0, 16) : '',
+      due_date: task.due_date ? task.due_date.substring(0, 16) : null,
     });
-    setFormError(null);
     setTaskModalOpen(true);
   };
 
-  // Submit Create or Edit
-  const handleTaskSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-
-    if (!taskForm.title.trim()) {
-      setFormError('Topshiriq sarlavhasini kiriting.');
-      return;
-    }
-    if (!taskForm.client_id) {
-      setFormError('Mijozni tanlang.');
-      return;
-    }
-
+  const onTaskSubmit = async (data: TaskFormInput) => {
     try {
-      setSubmitting(true);
       const payload: any = {
-        title: taskForm.title.trim(),
-        description: taskForm.description.trim(),
-        client_id: taskForm.client_id,
-        assigned_to_id: taskForm.assigned_to_id || null,
-        priority: taskForm.priority,
-        due_date: taskForm.due_date ? new Date(taskForm.due_date).toISOString() : null,
+        title: data.title.trim(),
+        description: data.description?.trim() || '',
+        client_id: data.client_id,
+        assigned_to_id: data.assigned_to_id || null,
+        priority: data.priority,
+        due_date: data.due_date ? new Date(data.due_date).toISOString() : null,
       };
 
       if (editingTask) {
-        await taskApi.updateTask(editingTask.id, payload);
+        await updateTask(editingTask.id, payload);
       } else {
-        await taskApi.createTask(payload);
+        await createTask(payload);
       }
-
       setTaskModalOpen(false);
-      fetchTasks();
-    } catch (err: any) {
-      setFormError(err.message || 'Topshiriqni saqlashda xatolik yuz berdi');
-    } finally {
-      setSubmitting(false);
+    } catch {
+      // error handled in store
     }
   };
 
-  // Delete Task
+  const handleOpenDetails = async (task: Task) => {
+    setSelectedTask(task);
+    setDetailModalOpen(true);
+    resetCommentForm();
+    await fetchComments(task.id);
+  };
+
+  const onCommentSubmit = async (data: CommentFormInput) => {
+    if (!selectedTask) return;
+    try {
+      await createComment(selectedTask.id, data.comment);
+      resetCommentForm();
+    } catch {
+      // error handled in store
+    }
+  };
+
   const handleDeleteTask = async (taskId: string, title: string) => {
     if (!confirm(`"${title}" topshiriqni o‘chirishni xohlaysizmi?`)) return;
     try {
-      await taskApi.deleteTask(taskId);
-      setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      await deleteTask(taskId);
       if (detailModalOpen && selectedTask?.id === taskId) {
         setDetailModalOpen(false);
       }
     } catch (err: any) {
       alert(err.message || 'O‘chirishda xatolik');
-    }
-  };
-
-  // Open Details & Comments Modal
-  const handleOpenDetails = async (task: Task) => {
-    setSelectedTask(task);
-    setDetailModalOpen(true);
-    setCommentText('');
-    try {
-      setCommentLoading(true);
-      const comRes = await taskApi.listComments(task.id);
-      setComments(comRes);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setCommentLoading(false);
-    }
-  };
-
-  // Add Comment
-  const handleAddComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTask || !commentText.trim()) return;
-
-    try {
-      const newComment = await taskApi.createComment(selectedTask.id, commentText.trim());
-      setComments((prev) => [...prev, newComment]);
-      setCommentText('');
-      // Topshiriq izohlar sonini yangilash
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === selectedTask.id ? { ...t, comments_count: t.comments_count + 1 } : t
-        )
-      );
-    } catch (err: any) {
-      alert(err.message || 'Izoh qoldirishda xatolik');
-    }
-  };
-
-  // Delete Comment (Faqat muallif)
-  const handleDeleteComment = async (commentId: string) => {
-    if (!confirm('Ushbu izohni o‘chirmoqchimisiz?')) return;
-    try {
-      await taskApi.deleteComment(commentId);
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
-      if (selectedTask) {
-        setTasks((prev) =>
-          prev.map((t) =>
-            t.id === selectedTask.id ? { ...t, comments_count: Math.max(0, t.comments_count - 1) } : t
-          )
-        );
-      }
-    } catch (err: any) {
-      alert(err.message || 'Izohni o‘chirishda xatolik (faqat muallif o‘chira oladi)');
     }
   };
 
@@ -327,7 +261,10 @@ export default function TasksPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  fetchTasks();
+                }}
                 placeholder="Qidiruv: topshiriq nomi, tavsif..."
                 className="w-full bg-[#0f172a] border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
               />
@@ -382,8 +319,8 @@ export default function TasksPage() {
 
             {/* Priority filter */}
             <select
-              value={selectedPriority}
-              onChange={(e) => setSelectedPriority(e.target.value)}
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
               className="bg-[#0f172a] border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-blue-500"
             >
               <option value="">Barcha muhimliklar</option>
@@ -393,10 +330,10 @@ export default function TasksPage() {
               <option value="Low">Past (Low)</option>
             </select>
 
-            {/* Status filter (Table ko'rinishida yoki umumiy) */}
+            {/* Status filter */}
             <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
               className="bg-[#0f172a] border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-blue-500"
             >
               <option value="">Barcha holatlar</option>
@@ -409,8 +346,8 @@ export default function TasksPage() {
             {/* Client filter */}
             {clients.length > 0 && (
               <select
-                value={selectedClient}
-                onChange={(e) => setSelectedClient(e.target.value)}
+                value={clientFilter}
+                onChange={(e) => setClientFilter(e.target.value)}
                 className="bg-[#0f172a] border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-blue-500 max-w-[180px] truncate"
               >
                 <option value="">Barcha mijozlar</option>
@@ -422,14 +359,9 @@ export default function TasksPage() {
               </select>
             )}
 
-            {(selectedPriority || selectedStatus || selectedClient || search) && (
+            {(priorityFilter || statusFilter || clientFilter || search) && (
               <button
-                onClick={() => {
-                  setSelectedPriority('');
-                  setSelectedStatus('');
-                  setSelectedClient('');
-                  setSearch('');
-                }}
+                onClick={resetFilters}
                 className="text-xs text-rose-400 hover:text-rose-300 ml-2"
               >
                 Filtrlarni tozalash
@@ -438,15 +370,23 @@ export default function TasksPage() {
           </div>
         </div>
 
+        {/* Global Error Banner */}
+        {error && (
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {/* Loading state */}
-        {loading && (
+        {isLoading && tasks.length === 0 && (
           <div className="flex items-center justify-center py-16">
             <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
           </div>
         )}
 
         {/* View 1: KANBAN BOARD */}
-        {!loading && viewMode === 'kanban' && (
+        {viewMode === 'kanban' && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
             {KANBAN_COLUMNS.map((col) => {
               const colTasks = tasks.filter((t) => t.status === col.id);
@@ -549,7 +489,7 @@ export default function TasksPage() {
                             <div className="flex items-center gap-1">
                               {col.id !== 'New' && (
                                 <button
-                                  onClick={() => handleStatusChange(task.id, 'New')}
+                                  onClick={() => updateStatus(task.id, 'New')}
                                   title="Yangi holatiga o‘tkazish"
                                   className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-blue-300"
                                 >
@@ -558,7 +498,7 @@ export default function TasksPage() {
                               )}
                               {col.id !== 'In Progress' && (
                                 <button
-                                  onClick={() => handleStatusChange(task.id, 'In Progress')}
+                                  onClick={() => updateStatus(task.id, 'In Progress')}
                                   title="Jarayonda holatiga o‘tkazish"
                                   className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300"
                                 >
@@ -567,7 +507,7 @@ export default function TasksPage() {
                               )}
                               {col.id !== 'Completed' && (
                                 <button
-                                  onClick={() => handleStatusChange(task.id, 'Completed')}
+                                  onClick={() => updateStatus(task.id, 'Completed')}
                                   title="Bajarildi holatiga o‘tkazish"
                                   className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-emerald-300"
                                 >
@@ -587,7 +527,7 @@ export default function TasksPage() {
         )}
 
         {/* View 2: TABLE VIEW */}
-        {!loading && viewMode === 'table' && (
+        {viewMode === 'table' && (
           <div className="bg-[#0f172a] border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -633,7 +573,7 @@ export default function TasksPage() {
                         <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
                           <select
                             value={task.status}
-                            onChange={(e) => handleStatusChange(task.id, e.target.value as TaskStatus)}
+                            onChange={(e) => updateStatus(task.id, e.target.value as TaskStatus)}
                             className="bg-[#090d16] border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none"
                           >
                             <option value="New">Yangi</option>
@@ -713,26 +653,29 @@ export default function TasksPage() {
               </button>
             </div>
 
-            {formError && (
+            {error && (
               <div className="m-6 mb-0 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
+                <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleTaskSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleTaskSubmit(onTaskSubmit)} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
                   Topshiriq sarlavhasi *
                 </label>
                 <input
                   type="text"
-                  value={taskForm.title}
-                  onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                  {...registerTask('title')}
                   placeholder="Masalan: Sayt dizaynini tasdiqlash"
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  className={`w-full bg-[#090d16] border ${
+                    taskErrors.title ? 'border-rose-500' : 'border-slate-700'
+                  } rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500`}
                 />
+                {taskErrors.title && (
+                  <p className="text-[11px] text-rose-400 mt-1">{taskErrors.title.message}</p>
+                )}
               </div>
 
               <div>
@@ -740,10 +683,10 @@ export default function TasksPage() {
                   Mijozni tanlang *
                 </label>
                 <select
-                  value={taskForm.client_id}
-                  onChange={(e) => setTaskForm({ ...taskForm, client_id: e.target.value })}
-                  required
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                  {...registerTask('client_id')}
+                  className={`w-full bg-[#090d16] border ${
+                    taskErrors.client_id ? 'border-rose-500' : 'border-slate-700'
+                  } rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500`}
                 >
                   <option value="">Tanlang...</option>
                   {clients.map((c) => (
@@ -752,6 +695,9 @@ export default function TasksPage() {
                     </option>
                   ))}
                 </select>
+                {taskErrors.client_id && (
+                  <p className="text-[11px] text-rose-400 mt-1">{taskErrors.client_id.message}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -760,8 +706,7 @@ export default function TasksPage() {
                     Mas‘ul xodim
                   </label>
                   <select
-                    value={taskForm.assigned_to_id}
-                    onChange={(e) => setTaskForm({ ...taskForm, assigned_to_id: e.target.value })}
+                    {...registerTask('assigned_to_id')}
                     className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
                     <option value="">Biriktirilmagan</option>
@@ -778,10 +723,7 @@ export default function TasksPage() {
                     Muhimlik darajasi
                   </label>
                   <select
-                    value={taskForm.priority}
-                    onChange={(e) =>
-                      setTaskForm({ ...taskForm, priority: e.target.value as TaskPriority })
-                    }
+                    {...registerTask('priority')}
                     className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                   >
                     <option value="Low">Past (Low)</option>
@@ -798,8 +740,7 @@ export default function TasksPage() {
                 </label>
                 <input
                   type="datetime-local"
-                  value={taskForm.due_date}
-                  onChange={(e) => setTaskForm({ ...taskForm, due_date: e.target.value })}
+                  {...registerTask('due_date')}
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -810,8 +751,7 @@ export default function TasksPage() {
                 </label>
                 <textarea
                   rows={3}
-                  value={taskForm.description}
-                  onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+                  {...registerTask('description')}
                   placeholder="Vazifa tafsilotlari..."
                   className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"
                 />
@@ -827,10 +767,10 @@ export default function TasksPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={isTaskSubmitting}
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-md shadow-blue-600/30 transition"
                 >
-                  {submitting ? 'Saqlanmoqda...' : 'Saqlash'}
+                  {isTaskSubmitting ? 'Saqlanmoqda...' : 'Saqlash'}
                 </button>
               </div>
             </form>
@@ -879,7 +819,7 @@ export default function TasksPage() {
                   </span>
                   <select
                     value={selectedTask.status}
-                    onChange={(e) => handleStatusChange(selectedTask.id, e.target.value as TaskStatus)}
+                    onChange={(e) => updateStatus(selectedTask.id, e.target.value as TaskStatus)}
                     className="bg-[#0f172a] border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none"
                   >
                     <option value="New">Yangi</option>
@@ -927,7 +867,7 @@ export default function TasksPage() {
 
                 {/* Comments List */}
                 <div className="space-y-3 mb-4">
-                  {commentLoading ? (
+                  {isCommentsLoading ? (
                     <div className="text-center py-4 text-xs text-slate-500">
                       Izohlar yuklanmoqda...
                     </div>
@@ -962,7 +902,7 @@ export default function TasksPage() {
                         {/* Delete comment (Faqat muallif) */}
                         {comment.user_id === user?.id && (
                           <button
-                            onClick={() => handleDeleteComment(comment.id)}
+                            onClick={() => deleteComment(comment.id)}
                             title="O‘chirish (faqat muallif)"
                             className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
                           >
@@ -974,19 +914,17 @@ export default function TasksPage() {
                   )}
                 </div>
 
-                {/* New Comment Input */}
-                <form onSubmit={handleAddComment} className="flex gap-2">
+                {/* New Comment Input with React Hook Form + Zod */}
+                <form onSubmit={handleCommentSubmit(onCommentSubmit)} className="flex gap-2">
                   <input
                     type="text"
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
+                    {...registerComment('comment')}
                     placeholder="Izoh yozing..."
                     className="flex-1 bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                   <button
                     type="submit"
-                    disabled={!commentText.trim()}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Yuborish</span>

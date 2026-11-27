@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { dashboardApi } from '@/services/api';
-import { DashboardSummary, DashboardTasks, TaskStatus, TaskPriority } from '@/types';
+import { useDashboardStore } from '@/store/useDashboardStore';
+import { TaskStatus, TaskPriority } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import {
   Users2,
@@ -13,39 +13,16 @@ import {
   AlertTriangle,
   KanbanSquare,
   ArrowRight,
-  TrendingUp,
-  ShieldCheck,
-  Calendar,
-  User,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function DashboardPage() {
   const { user, isAdmin, isManager, isEmployee } = useAuth();
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [tasksData, setTasksData] = useState<DashboardTasks | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const [sumRes, tRes] = await Promise.all([
-        dashboardApi.getSummary(),
-        dashboardApi.getTasks(),
-      ]);
-      setSummary(sumRes);
-      setTasksData(tRes);
-    } catch (err: any) {
-      setError(err.message || 'Ma‘lumotlarni yuklashda xatolik');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { summary, tasksData, isLoading, error, fetchDashboard } = useDashboardStore();
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    fetchDashboard();
+  }, [fetchDashboard]);
 
   const getStatusColor = (status: TaskStatus) => {
     switch (status) {
@@ -60,28 +37,22 @@ export default function DashboardPage() {
     }
   };
 
-  const getPriorityColor = (priority: TaskPriority) => {
-    switch (priority) {
-      case 'Urgent':
-        return 'text-rose-400 bg-rose-500/10';
-      case 'High':
-        return 'text-amber-400 bg-amber-500/10';
-      case 'Medium':
-        return 'text-blue-400 bg-blue-500/10';
-      case 'Low':
-        return 'text-slate-400 bg-slate-500/10';
-    }
-  };
-
   return (
     <AppLayout title="Boshqaruv paneli (Dashboard)">
-      {loading ? (
-        <div className="flex items-center justify-center min-h-[350px]">
+      {isLoading && !summary ? (
+        <div className="flex flex-col items-center justify-center min-h-[350px] gap-3">
           <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs text-slate-400">Ko‘rsatkichlar tahlil qilinmoqda...</span>
         </div>
       ) : error ? (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm">
-          {error}
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center justify-between">
+          <span>{error}</span>
+          <button
+            onClick={() => fetchDashboard()}
+            className="flex items-center gap-1 px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 rounded-lg transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Qayta yuklash
+          </button>
         </div>
       ) : (
         <div className="space-y-8">
