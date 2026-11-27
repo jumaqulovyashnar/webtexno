@@ -1,24 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: #090d18;
-  --surface: #0f1527;
-  --surface-card: #131b31;
+  --background: #070b14;
+  --surface: #0d1322;
+  --surface-card: #111a30;
   --surface-border: #1e2942;
 }
 
 body {
   color: #f1f5f9;
-  background-color: #090d18;
+  background-color: #070b14;
   background-image: 
-    radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.08) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(79, 70, 229, 0.06) 0px, transparent 50%);
+    radial-gradient(at 15% 15%, rgba(37, 99, 235, 0.12) 0px, transparent 45%),
+    radial-gradient(at 85% 85%, rgba(99, 102, 241, 0.08) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, rgba(14, 165, 233, 0.05) 0px, transparent 60%);
   background-attachment: fixed;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.011em;
   min-height: 100vh;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Chrome / Safari / Edge Autofill dark mode styling */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #60a5fa !important;
+  transition: background-color 99999s ease-in-out 0s;
+  box-shadow: inset 0 0 0px 1000px #090d16 !important;
+  border-color: #3b82f6 !important;
 }
 
 /* Custom premium scrollbar */
@@ -28,11 +47,11 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0a0e1a;
+  background: #080c18;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #25334d;
+  background: #1e293b;
   border-radius: 9999px;
 }
 
@@ -40,14 +59,21 @@ body {
   background: #3b82f6;
 }
 
-/* Smooth card transitions */
-.modern-card {
-  background: #0f1527;
-  border: 1px solid #1c2740;
+/* Glassmorphism helpers */
+.glass-panel {
+  background: rgba(13, 19, 34, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-input {
+  background: rgba(9, 13, 22, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.modern-card:hover {
-  border-color: #2b3b5e;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+.glass-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
