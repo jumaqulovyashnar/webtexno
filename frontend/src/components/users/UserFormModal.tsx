@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Field, Input, Modal, PageLoader, PasswordInput, Select } from '@/components/ui';
 import { ApiError, errorMessage, usersApi } from '@/lib/api';
@@ -26,6 +26,7 @@ export function UserFormModal({ open, userId, onClose, onSaved }: Props) {
   const [loading, setLoading] = useState(false);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -105,13 +106,17 @@ export function UserFormModal({ open, userId, onClose, onSaved }: Props) {
             <Input type="tel" invalid={!!errors.phone} {...register('phone')} />
           </Field>
           <Field label="Rol" error={errors.role?.message} required>
-            <Select {...register('role')}>
-              {USER_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name="role"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={USER_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                />
+              )}
+            />
           </Field>
           <Field
             label={userId ? 'Yangi parol' : 'Parol'}

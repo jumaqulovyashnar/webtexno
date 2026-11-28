@@ -2,11 +2,13 @@
 
 import { useState, type DragEvent } from 'react';
 import { Calendar, GripVertical, MessageSquare } from 'lucide-react';
-import { Avatar, OverdueBadge, PriorityBadge } from '@/components/ui';
+import { Avatar, OverdueBadge, PriorityBadge, Select } from '@/components/ui';
 import { canChangeStatus } from '@/lib/permissions';
 import { cn, formatDate, STATUS_LABEL, STATUS_STYLE, TASK_STATUSES } from '@/lib/utils';
 import { useAuth } from '@/store/auth';
 import type { Task, TaskStatus } from '@/types';
+
+const STATUS_OPTIONS = TASK_STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }));
 
 interface Props {
   tasks: Task[];
@@ -104,19 +106,16 @@ export function KanbanBoard({ tasks, onOpen, onStatusChange }: Props) {
                       </span>
                     </div>
                     {movable && (
-                      <select
-                        aria-label="Holatni o‘zgartirish"
-                        value={task.status}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => onStatusChange(task, e.target.value as TaskStatus)}
-                        className="mt-3 w-full rounded-lg border border-slate-700 bg-[#0a1020] px-2 py-1.5 text-xs text-slate-200 md:hidden"
-                      >
-                        {TASK_STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABEL[s]}
-                          </option>
-                        ))}
-                      </select>
+                      // Sensorli ekranlar uchun; bosilganda karta ochilib ketmasligi uchun hodisa to'xtatiladi
+                      <div className="mt-3 md:hidden" onClick={(e) => e.stopPropagation()}>
+                        <Select
+                          size="sm"
+                          aria-label="Holatni o‘zgartirish"
+                          value={task.status}
+                          onChange={(v) => onStatusChange(task, v as TaskStatus)}
+                          options={STATUS_OPTIONS}
+                        />
+                      </div>
                     )}
                   </article>
                 );

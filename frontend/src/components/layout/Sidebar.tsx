@@ -6,7 +6,7 @@ import { Building2, KanbanSquare, LayoutDashboard, LogOut, Users, X, Briefcase }
 import { useAuth } from '@/store/auth';
 import { cn } from '@/lib/utils';
 import type { UserRole } from '@/types';
-import { Avatar, RoleBadge } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 
 const NAV: { href: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[] }[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'manager', 'employee'] },
@@ -70,22 +70,19 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
 
         {user && (
           <div className="border-t border-slate-800 p-3">
-            <div className="flex items-center gap-3 rounded-xl bg-slate-900/60 p-3">
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-300"
+            >
+              <LogOut className="h-4 w-4" /> Chiqish
+            </button>
+            <div className="mt-[30px] flex items-center gap-3 rounded-xl bg-slate-900/60 p-3">
               <Avatar name={user.full_name} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-white">{user.full_name}</p>
                 <p className="truncate text-[11px] text-slate-500">{user.email}</p>
-                <div className="mt-1">
-                  <RoleBadge role={user.role} />
-                </div>
               </div>
             </div>
-            <button
-              onClick={handleLogout}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-300"
-            >
-              <LogOut className="h-4 w-4" /> Chiqish
-            </button>
           </div>
         )}
       </aside>

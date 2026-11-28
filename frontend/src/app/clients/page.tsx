@@ -130,29 +130,26 @@ export default function ClientsPage() {
             onChange={(e) => setFilter('search', e.target.value)}
           />
         </div>
-        <Select aria-label="Kompaniya filtri" value={filters.has_company} onChange={(e) => setFilter('has_company', e.target.value)}>
-          <option value="">Barcha mijozlar</option>
-          <option value="true">Kompaniyasi bor</option>
-          <option value="false">Jismoniy shaxslar</option>
-        </Select>
+        <Select
+          aria-label="Kompaniya filtri"
+          value={filters.has_company}
+          onChange={(v) => setFilter('has_company', v)}
+          options={[
+            { value: '', label: 'Barcha mijozlar' },
+            { value: 'true', label: 'Kompaniyasi bor' },
+            { value: 'false', label: 'Jismoniy shaxslar' },
+          ]}
+        />
         {admin && (
-          <Select aria-label="Mas’ul filtri" value={filters.created_by} onChange={(e) => setFilter('created_by', e.target.value)}>
-            <option value="">Barcha mas’ullar</option>
-            {ownerOptions.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name}
-              </option>
-            ))}
-          </Select>
+          <Select
+            aria-label="Mas’ul filtri"
+            value={filters.created_by}
+            onChange={(v) => setFilter('created_by', v)}
+            options={[{ value: '', label: 'Barcha mas’ullar' }, ...ownerOptions.map((u) => ({ value: u.id, label: u.full_name }))]}
+          />
         )}
         <div className="flex gap-2">
-          <Select aria-label="Saralash" value={filters.ordering} onChange={(e) => setFilter('ordering', e.target.value)}>
-            {ORDERINGS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+          <Select aria-label="Saralash" value={filters.ordering} onChange={(v) => setFilter('ordering', v)} options={ORDERINGS} />
           {dirty && (
             <IconButton label="Filtrlarni tozalash" className="border border-slate-700" onClick={() => { setFilters(INITIAL); setPage(1); }}>
               <RotateCcw className="h-4 w-4" />

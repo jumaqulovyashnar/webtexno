@@ -3,6 +3,7 @@
 import { Menu } from 'lucide-react';
 import { useAuth } from '@/store/auth';
 import { Avatar } from '@/components/ui';
+import { ROLE_LABEL } from '@/lib/utils';
 
 export function Header({ title, onMenu }: { title: string; onMenu: () => void }) {
   const user = useAuth((s) => s.user);
@@ -16,7 +17,7 @@ export function Header({ title, onMenu }: { title: string; onMenu: () => void })
         <div className="flex items-center gap-2.5">
           <div className="hidden text-right sm:block">
             <p className="text-sm font-semibold leading-tight text-white">{user.full_name}</p>
-            <p className="text-[11px] capitalize text-slate-500">{user.role}</p>
+            <p className="text-[11px] text-slate-500">{ROLE_LABEL[user.role]}</p>
           </div>
           <Avatar name={user.full_name} />
         </div>

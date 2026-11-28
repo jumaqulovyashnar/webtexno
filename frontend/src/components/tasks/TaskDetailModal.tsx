@@ -97,28 +97,24 @@ export function TaskDetailModal({ taskId, assignees, onClose, onChanged, onEdit,
               <Select
                 value={task.status}
                 disabled={!canChangeStatus(user, task) || saving === 'status'}
-                onChange={(e) => changeStatus(e.target.value as TaskStatus)}
-              >
-                {TASK_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(v) => changeStatus(v as TaskStatus)}
+                options={TASK_STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }))}
+              />
             </Field>
             <Field label="Biriktirilgan xodim">
               {editable ? (
-                <Select value={task.assigned_to_id ?? ''} disabled={saving === 'assign'} onChange={(e) => changeAssignee(e.target.value)}>
-                  <option value="">Biriktirilmagan</option>
-                  {task.assigned_to_id && !assignees.some((u) => u.id === task.assigned_to_id) && (
-                    <option value={task.assigned_to_id}>{task.assigned_to_name}</option>
-                  )}
-                  {assignees.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.full_name}
-                    </option>
-                  ))}
-                </Select>
+                <Select
+                  value={task.assigned_to_id ?? ''}
+                  disabled={saving === 'assign'}
+                  onChange={changeAssignee}
+                  options={[
+                    { value: '', label: 'Biriktirilmagan' },
+                    ...(task.assigned_to_id && !assignees.some((u) => u.id === task.assigned_to_id)
+                      ? [{ value: task.assigned_to_id, label: task.assigned_to_name || '—' }]
+                      : []),
+                    ...assignees.map((u) => ({ value: u.id, label: u.full_name })),
+                  ]}
+                />
               ) : (
                 <p className="flex items-center gap-2 text-sm text-slate-200">
                   <UserRound className="h-4 w-4 text-slate-500" /> {task.assigned_to_name || 'Biriktirilmagan'}

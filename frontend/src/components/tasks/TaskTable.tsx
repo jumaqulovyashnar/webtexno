@@ -1,7 +1,7 @@
 'use client';
 
 import { Eye, MessageSquare, Pencil, Trash2 } from 'lucide-react';
-import { IconButton, OverdueBadge, PriorityBadge, StatusBadge } from '@/components/ui';
+import { IconButton, OverdueBadge, PriorityBadge, Select, StatusBadge } from '@/components/ui';
 import { canChangeStatus, canEditTask } from '@/lib/permissions';
 import { cn, formatDate, STATUS_LABEL, TASK_STATUSES } from '@/lib/utils';
 import { useAuth } from '@/store/auth';
@@ -15,23 +15,21 @@ interface Props {
   onStatusChange: (task: Task, status: TaskStatus) => void;
 }
 
+const STATUS_OPTIONS = TASK_STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }));
+
 export function TaskTable({ tasks, onOpen, onEdit, onDelete, onStatusChange }: Props) {
   const user = useAuth((s) => s.user);
 
   const statusControl = (task: Task) =>
     canChangeStatus(user, task) ? (
-      <select
+      <Select
+        size="sm"
         aria-label="Holat"
+        className="w-[136px]"
         value={task.status}
-        onChange={(e) => onStatusChange(task, e.target.value as TaskStatus)}
-        className="rounded-lg border border-slate-700 bg-[#0a1020] px-2 py-1.5 text-xs text-slate-200"
-      >
-        {TASK_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {STATUS_LABEL[s]}
-          </option>
-        ))}
-      </select>
+        onChange={(v) => onStatusChange(task, v as TaskStatus)}
+        options={STATUS_OPTIONS}
+      />
     ) : (
       <StatusBadge status={task.status} />
     );

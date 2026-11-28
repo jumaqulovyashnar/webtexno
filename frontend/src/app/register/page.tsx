@@ -52,21 +52,21 @@ export default function RegisterPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate autoComplete="off" className="space-y-4">
         {serverError && <Alert>{serverError}</Alert>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Ism" error={errors.first_name?.message} required>
-            <Input autoComplete="given-name" placeholder="Ali" invalid={!!errors.first_name} {...register('first_name')} />
+            <Input autoComplete="off" placeholder="Ali" invalid={!!errors.first_name} {...register('first_name')} />
           </Field>
           <Field label="Familiya" error={errors.last_name?.message}>
-            <Input autoComplete="family-name" placeholder="Valiyev" {...register('last_name')} />
+            <Input autoComplete="off" placeholder="Valiyev" {...register('last_name')} />
           </Field>
         </div>
         <Field label="Email" error={errors.email?.message} required>
-          <Input type="email" autoComplete="email" placeholder="ali@example.com" invalid={!!errors.email} {...register('email')} />
+          <Input type="email" autoComplete="off" placeholder="ali@example.com" invalid={!!errors.email} {...register('email')} />
         </Field>
         <Field label="Telefon" error={errors.phone?.message}>
-          <Input type="tel" autoComplete="tel" placeholder="+998 90 123 45 67" invalid={!!errors.phone} {...register('phone')} />
+          <Input type="tel" autoComplete="off" placeholder="+998 90 123 45 67" invalid={!!errors.phone} {...register('phone')} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Parol" error={errors.password?.message} required>

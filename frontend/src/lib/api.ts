@@ -89,6 +89,13 @@ export const tokens = {
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
   },
+  /** Eski versiyalardan qolgan barcha keraksiz kalitlarni (current_user, tasks_view va h.k.) o'chiradi */
+  purgeLegacy() {
+    if (!isBrowser()) return;
+    Object.keys(localStorage)
+      .filter((key) => key !== ACCESS_KEY && key !== REFRESH_KEY)
+      .forEach((key) => localStorage.removeItem(key));
+  },
 };
 
 let onSessionExpired: (() => void) | null = null;

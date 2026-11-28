@@ -51,7 +51,6 @@ const ORDERINGS = [
 ];
 
 const KANBAN_LIMIT = 100;
-const VIEW_KEY = 'tasks_view';
 
 export default function TasksPage() {
   const user = useAuth((s) => s.user);
@@ -70,11 +69,9 @@ export default function TasksPage() {
   const [deleting, setDeleting] = useState<Task | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // URL (?task=, ?overdue=, ?client=, ?status=) va saqlangan ko'rinishni bir marta o'qish
+  // URL (?task=, ?overdue=, ?client=, ?status=) parametrlarini bir marta o'qish
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === 'kanban' || saved === 'table') setView(saved);
     setFilters((f) => ({
       ...f,
       overdue: params.get('overdue') ?? '',
@@ -112,10 +109,7 @@ export default function TasksPage() {
     setPage(1);
   }, []);
 
-  const changeView = (next: View) => {
-    setView(next);
-    localStorage.setItem(VIEW_KEY, next);
-  };
+  const changeView = (next: View) => setView(next);
 
   /** Ro'yxatdagi bitta topshiriqni joyida yangilash (qayta yuklamasdan) */
   const patchTask = useCallback(
@@ -209,56 +203,47 @@ export default function TasksPage() {
           />
         </div>
         {view === 'table' && (
-          <Select aria-label="Holat" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
-            <option value="">Barcha holatlar</option>
-            {TASK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </Select>
+          <Select
+            aria-label="Holat"
+            value={filters.status}
+            onChange={(v) => setFilter('status', v)}
+            options={[{ value: '', label: 'Barcha holatlar' }, ...TASK_STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }))]}
+          />
         )}
-        <Select aria-label="Ustuvorlik" value={filters.priority} onChange={(e) => setFilter('priority', e.target.value)}>
-          <option value="">Barcha ustuvorliklar</option>
-          {TASK_PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {PRIORITY_LABEL[p]}
-            </option>
-          ))}
-        </Select>
+        <Select
+          aria-label="Ustuvorlik"
+          value={filters.priority}
+          onChange={(v) => setFilter('priority', v)}
+          options={[{ value: '', label: 'Barcha ustuvorliklar' }, ...TASK_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))]}
+        />
         {manage && (
-          <Select aria-label="Xodim" value={filters.assigned_to} onChange={(e) => setFilter('assigned_to', e.target.value)}>
-            <option value="">Barcha xodimlar</option>
-            {assigneeOptions.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name}
-              </option>
-            ))}
-          </Select>
+          <Select
+            aria-label="Xodim"
+            value={filters.assigned_to}
+            onChange={(v) => setFilter('assigned_to', v)}
+            options={[{ value: '', label: 'Barcha xodimlar' }, ...assigneeOptions.map((u) => ({ value: u.id, label: u.full_name }))]}
+          />
         )}
-        <Select aria-label="Mijoz" value={filters.client} onChange={(e) => setFilter('client', e.target.value)}>
-          <option value="">Barcha mijozlar</option>
-          {clientOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.full_name}
-            </option>
-          ))}
-        </Select>
+        <Select
+          aria-label="Mijoz"
+          value={filters.client}
+          onChange={(v) => setFilter('client', v)}
+          options={[{ value: '', label: 'Barcha mijozlar' }, ...clientOptions.map((c) => ({ value: c.id, label: c.full_name }))]}
+        />
         <Input type="date" aria-label="Muddat sanasi" value={filters.due_date} onChange={(e) => setFilter('due_date', e.target.value)} />
-        <Select aria-label="Muddat holati" value={filters.overdue} onChange={(e) => setFilter('overdue', e.target.value)}>
-          <option value="">Muddat: barchasi</option>
-          <option value="true">Faqat muddati o‘tgan</option>
-          <option value="false">Muddati o‘tmagan</option>
-        </Select>
+        <Select
+          aria-label="Muddat holati"
+          value={filters.overdue}
+          onChange={(v) => setFilter('overdue', v)}
+          options={[
+            { value: '', label: 'Muddat: barchasi' },
+            { value: 'true', label: 'Faqat muddati o‘tgan' },
+            { value: 'false', label: 'Muddati o‘tmagan' },
+          ]}
+        />
         <div className="flex gap-2">
           {view === 'table' && (
-            <Select aria-label="Saralash" value={filters.ordering} onChange={(e) => setFilter('ordering', e.target.value)}>
-              {ORDERINGS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
+            <Select aria-label="Saralash" value={filters.ordering} onChange={(v) => setFilter('ordering', v)} options={ORDERINGS} />
           )}
           {dirty && (
             <Button variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={() => { setFilters(INITIAL); setPage(1); }}>

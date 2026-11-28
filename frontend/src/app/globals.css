@@ -186,6 +186,12 @@ input:-webkit-autofill:active {
   }
 }
 
+/* Sana tanlagichlar qorong'i dizaynga mos */
+input[type='date'],
+input[type='datetime-local'] {
+  color-scheme: dark;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

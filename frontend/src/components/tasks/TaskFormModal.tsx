@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { ApiError, errorMessage, tasksApi } from '@/lib/api';
@@ -34,6 +34,7 @@ export function TaskFormModal({ open, task, clients, assignees, onClose, onSaved
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -127,44 +128,65 @@ export function TaskFormModal({ open, task, clients, assignees, onClose, onSaved
           <Input placeholder="Masalan: Shartnoma loyihasini tayyorlash" invalid={!!errors.title} {...register('title')} />
         </Field>
         <Field label="Mijoz" error={errors.client_id?.message} required>
-          <Select invalid={!!errors.client_id} {...register('client_id')}>
-            <option value="">Mijozni tanlang</option>
-            {clientOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.full_name}
-                {c.company_name ? ` — ${c.company_name}` : ''}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            control={control}
+            name="client_id"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                invalid={!!errors.client_id}
+                placeholder="Mijozni tanlang"
+                options={clientOptions.map((c) => ({
+                  value: c.id,
+                  label: c.company_name ? `${c.full_name} — ${c.company_name}` : c.full_name,
+                }))}
+              />
+            )}
+          />
         </Field>
         <Field label="Xodim" error={errors.assigned_to_id?.message}>
-          <Select invalid={!!errors.assigned_to_id} {...register('assigned_to_id')}>
-            <option value="">Biriktirilmagan</option>
-            {assigneeOptions.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            control={control}
+            name="assigned_to_id"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                invalid={!!errors.assigned_to_id}
+                options={[{ value: '', label: 'Biriktirilmagan' }, ...assigneeOptions.map((u) => ({ value: u.id, label: u.full_name }))]}
+              />
+            )}
+          />
         </Field>
         <Field label="Ustuvorlik" error={errors.priority?.message}>
-          <Select {...register('priority')}>
-            {TASK_PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABEL[p]}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            control={control}
+            name="priority"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onChange={field.onChange}
+                options={TASK_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))}
+              />
+            )}
+          />
         </Field>
         {task ? (
           <Field label="Holat" error={errors.status?.message}>
-            <Select {...register('status')}>
-              {TASK_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={TASK_STATUSES.map((st) => ({ value: st, label: STATUS_LABEL[st] }))}
+                />
+              )}
+            />
           </Field>
         ) : (
           <div className="hidden sm:block" />

@@ -2,15 +2,19 @@
 
 import {
   forwardRef,
+  useCallback,
   useEffect,
+  useId,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
-  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Eye, EyeOff, Inbox, Loader2, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Inbox, Loader2, X } from 'lucide-react';
 import { cn, initials, PRIORITY_LABEL, PRIORITY_STYLE, ROLE_LABEL, ROLE_STYLE, STATUS_LABEL, STATUS_STYLE } from '@/lib/utils';
 import type { TaskPriority, TaskStatus, UserRole } from '@/types';
 
@@ -97,7 +101,7 @@ export function Field({ label, error, hint, required, className, children }: Fie
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   ({ className, invalid, ...rest }, ref) => (
-    <input ref={ref} className={cn('field', invalid && 'field-error', className)} aria-invalid={invalid} {...rest} />
+    <input ref={ref} spellCheck={false} autoCorrect="off" className={cn('field', invalid && 'field-error', className)} aria-invalid={invalid} {...rest} />
   ),
 );
 Input.displayName = 'Input';
@@ -110,6 +114,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
         <input
           ref={ref}
           type={visible ? 'text' : 'password'}
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="off"
           className={cn('field pr-11', invalid && 'field-error', className)}
           aria-invalid={invalid}
           {...rest}
@@ -128,14 +135,177 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
 );
 PasswordInput.displayName = 'PasswordInput';
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(
-  ({ className, invalid, children, ...rest }, ref) => (
-    <select ref={ref} className={cn('field cursor-pointer pr-8', invalid && 'field-error', className)} {...rest}>
-      {children}
-    </select>
-  ),
-);
-Select.displayName = 'Select';
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+interface SelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  size?: 'sm' | 'md';
+  className?: string;
+  id?: string;
+  onBlur?: () => void;
+  'aria-label'?: string;
+}
+
+/**
+ * Dizaynga mos dropdown (brauzerning standart oq ro'yxati o'rniga).
+ * Ro'yxat portal orqali chiziladi — modal/jadval ichida kesilib qolmaydi.
+ * Klaviatura: ↑ ↓ Enter Escape Tab.
+ */
+export function Select({
+  value,
+  onChange,
+  options,
+  placeholder = 'Tanlang',
+  disabled,
+  invalid,
+  size = 'md',
+  className,
+  id,
+  onBlur,
+  'aria-label': ariaLabel,
+}: SelectProps) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listId = useId();
+  const selected = options.find((o) => o.value === value);
+
+  const place = useCallback(() => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const below = window.innerHeight - rect.bottom;
+    const up = below < 240 && rect.top > below;
+    setPos({
+      left: rect.left,
+      width: rect.width,
+      ...(up ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    const onPointer = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (buttonRef.current?.contains(target) || listRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('touchstart', onPointer);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('touchstart', onPointer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, place]);
+
+  useEffect(() => {
+    if (open) listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+  }, [open, active]);
+
+  const choose = (option: SelectOption) => {
+    if (option.value !== value) onChange(option.value);
+    setOpen(false);
+    buttonRef.current?.focus();
+    onBlur?.();
+  };
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return setOpen(true);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i + step + options.length) % options.length);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (open && options[active]) choose(options[active]);
+      else setOpen(true);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation(); // modal yopilib ketmasin
+      setOpen(false);
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={onKeyDown}
+        className={cn(
+          'field flex items-center justify-between gap-2 text-left',
+          size === 'sm' && 'rounded-lg px-2.5 py-1.5 text-xs',
+          open && 'border-blue-500 ring-2 ring-blue-500/20',
+          invalid && 'field-error',
+          className,
+        )}
+      >
+        <span className={cn('truncate', !selected && 'text-slate-500')}>{selected?.label ?? placeholder}</span>
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open &&
+        pos &&
+        createPortal(
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            style={{ position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: Math.max(pos.width, 180), maxWidth: 'calc(100vw - 16px)' }}
+            className="z-[70] max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-[#0d1424] p-1 shadow-2xl shadow-black/50"
+          >
+            {options.length === 0 && <li className="px-3 py-2 text-sm text-slate-500">Ma’lumot yo‘q</li>}
+            {options.map((option, i) => {
+              const isSelected = option.value === value;
+              return (
+                <li
+                  key={option.value || '__empty'}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => choose(option)}
+                  className={cn(
+                    'flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition',
+                    i === active ? 'bg-slate-800 text-white' : 'text-slate-300',
+                    isSelected && 'font-semibold text-blue-300',
+                  )}
+                >
+                  <span className="truncate">{option.label}</span>
+                  {isSelected && <Check className="h-4 w-4 shrink-0 text-blue-400" />}
+                </li>
+              );
+            })}
+          </ul>,
+          document.body,
+        )}
+    </>
+  );
+}
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(
   ({ className, invalid, ...rest }, ref) => (
@@ -332,18 +502,14 @@ export function Pagination({ page, pages, total, limit, onPage, onLimit }: Pagin
       </span>
       <div className="flex items-center gap-2">
         {onLimit && (
-          <select
+          <Select
+            size="sm"
             aria-label="Sahifadagi yozuvlar soni"
-            value={limit}
-            onChange={(e) => onLimit(Number(e.target.value))}
-            className="rounded-lg border border-slate-700 bg-[#0a1020] px-2 py-1.5 text-xs text-slate-200"
-          >
-            {[10, 20, 50].map((n) => (
-              <option key={n} value={n}>
-                {n} ta
-              </option>
-            ))}
-          </select>
+            className="w-[84px]"
+            value={String(limit)}
+            onChange={(v) => onLimit(Number(v))}
+            options={[10, 20, 50].map((n) => ({ value: String(n), label: `${n} ta` }))}
+          />
         )}
         <IconButton label="Oldingi sahifa" disabled={page <= 1} onClick={() => onPage(page - 1)} className="border border-slate-700">
           <ChevronLeft className="h-4 w-4" />

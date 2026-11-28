@@ -125,19 +125,22 @@ export default function UsersPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <Input aria-label="Qidiruv" placeholder="Ism, email yoki telefon..." className="pl-9" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
-        <Select aria-label="Rol" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="">Barcha rollar</option>
-          {USER_ROLES.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABEL[r]}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Holat" value={active} onChange={(e) => setActive(e.target.value)}>
-          <option value="">Barcha holatlar</option>
-          <option value="true">Faol</option>
-          <option value="false">Nofaol</option>
-        </Select>
+        <Select
+          aria-label="Rol"
+          value={role}
+          onChange={setRole}
+          options={[{ value: '', label: 'Barcha rollar' }, ...USER_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))]}
+        />
+        <Select
+          aria-label="Holat"
+          value={active}
+          onChange={setActive}
+          options={[
+            { value: '', label: 'Barcha holatlar' },
+            { value: 'true', label: 'Faol' },
+            { value: 'false', label: 'Nofaol' },
+          ]}
+        />
       </div>
 
       <div className="card overflow-hidden">

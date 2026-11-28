@@ -24,6 +24,7 @@ export const useAuth = create<AuthState>((set) => ({
     if (initStarted) return;
     initStarted = true;
     setSessionExpiredHandler(() => set({ user: null, status: 'guest' }));
+    tokens.purgeLegacy();
     if (!tokens.access && !tokens.refresh) {
       set({ status: 'guest' });
       return;
@@ -58,7 +59,7 @@ export const useAuth = create<AuthState>((set) => ({
     } catch {
       // Token allaqachon yaroqsiz bo'lsa ham foydalanuvchi chiqariladi
     } finally {
-      tokens.clear();
+      localStorage.clear(); // chiqishda localStorage butunlay tozalanadi
       set({ user: null, status: 'guest' });
     }
   },
