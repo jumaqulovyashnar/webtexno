@@ -1,79 +1,23 @@
 # webtexno
 
-Webtexno korxona xodimlari, mijozlari va loyihaviy topshiriqlarini boshqarish uchun ishlab chiqilgan zamonaviy Mini CRM platformasi.
+Webtexno — korxona xodimlari, mijozlar bazasi va loyihaviy topshiriqlarni yagona tizimda samarali boshqarish uchun ishlab chiqilgan zamonaviy Mini CRM platformasi.
 
 ---
 
-## 📌 1. Loyiha haqida va Texnologiyalar
+## 📌 Loyiha haqida
 
-Ushbu loyiha korxona xodimlari, mijozlari va topshiriqlarini yagona veb-platformada qulay va xavfsiz boshqarish uchun ishlab chiqilgan zamonaviy CRM tizimidir.
+Webtexno Mini CRM kichik va o‘rta korxonalar uchun mijozlar bilan aloqalarni tizimlashtirish, topshiriqlar ijrosini nazorat qilish va xodimlar o‘rtasidagi ish jarayonlarini shaffof muvofiqlashtirish maqsadida yaratilgan. Tizim soddalik, yuqori xavfsizlik va qulay foydalanuvchi tajribasi (UI/UX) tamoyillariga asoslangan.
 
-- **Backend:** Python 3.13, Django 5.x / 6.x, Django REST Framework (DRF), Simple JWT (`djangorestframework-simplejwt`), drf-spectacular (OpenAPI 3.0), PostgreSQL, Redis (caching), Argon2 & PBKDF2 (kuchli parol xeshlash), django-filter.
-- **Arxitektura:** Clean Architecture & SOLID tamoyillari (Domain Models -> Serializers -> Services & Repositories -> ViewSets / APIViews).
-- **Frontend:** Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Lucide Icons.
-- **Frontend Arxitekturasi:** Object-Oriented Class-based API Services (`BaseApiClient`, `AuthApiService`, `ClientApiService`, `TaskApiService`, `UserApiService`, `DashboardApiService`).
-- **Infratuzilma:** Docker, Docker Compose, Git.
-
----
-
-## 👥 2. Rollar va Ruxsatlar Matritsasi
-
-| Imkoniyat | Admin | Manager | Employee |
-|---|:---:|:---:|:---:|
-| Foydalanuvchilarni boshqarish (CRUD, faolsizlantirish) | ✅ | ❌ | ❌ |
-| Barcha mijozlar va statistikalarni ko‘rish | ✅ | ✅ | Faqat ko‘rish |
-| Mijoz yaratish va tahrirlash | ✅ | ✅ | ❌ |
-| Topshiriq yaratish va xodimga biriktirish | ✅ | ✅ | ❌ |
-| Topshiriq holatini o‘zgartirish (Kanban / Jadval) | ✅ | ✅ | ✅ (O‘ziniki) |
-| Topshiriqlarga izoh qoldirish | ✅ | ✅ | ✅ |
-| O‘z izohini tahrirlash / o‘chirish | ✅ | ✅ | ✅ |
-| O‘chirilgan mijozga topshiriq biriktirish taqiqi | ✅ | ✅ | ✅ |
+### Asosiy imkoniyatlar:
+- **Mijozlar boshqaruvi:** Mijozlar bazasini yuritish, tezkor qidiruv, saralash va ularga bog‘liq jarayonlar tarixi.
+- **Topshiriqlar va Kanban doskasi:** Vazifalarni vizual Kanban doskasi va jadval ko‘rinishida boshqarish, ustuvorlik (priority) hamda muddatlarni (due date) real vaqtda nazorat qilish.
+- **Boshqaruv paneli (Dashboard):** Korxona faoliyati, topshiriqlar taqsimoti va asosiy ko‘rsatkichlar bo‘yicha tahliliy statistika.
+- **Izohlar va Muloqot:** Har bir topshiriq doirasida fikr almashish va jarayonni qayd etib borish imkoniyati.
 
 ---
 
-## 🚀 3. Ishga tushirish (Tezkor va Qulay)
+## 🛠 Texnologiyalar
 
-### Variant A: Docker Compose orqali (Tavsiya etiladi)
-
-Barcha xizmatlar (PostgreSQL, Redis, Django Backend va Next.js Frontend) avtomatik ishga tushadi:
-
-```bash
-# 1. Sozlamalar faylini nusxalash
-cp .env.example .env
-
-# 2. Docker compose orqali yig'ish va ishga tushirish
-docker compose up --build
-```
-
-- **Frontend:** [http://localhost:3000](http://localhost:3000)
-- **Backend API:** [http://localhost:8000/api/v1/](http://localhost:8000/api/v1/)
-- **Swagger UI:** [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/)
-- **Redoc UI:** [http://localhost:8000/api/redoc/](http://localhost:8000/api/redoc/)
-- **OpenAPI 3.0 Schema:** [http://localhost:8000/api/schema/](http://localhost:8000/api/schema/)
-
----
-
-### Variant B: Mahalliy muhitda (Local Development)
-
-#### 1. Backend:
-```bash
-cd backend
-python -m venv venv
-
-# Windows:
-.\venv\Scripts\activate
-# Linux/macOS:
-# source venv/bin/activate
-
-pip install -r requirements.txt
-python manage.py migrate
-python seed_drf_demo.py    # Sinov ma'lumotlarini yuklash
-python manage.py runserver 8000
-```
-
-#### 2. Frontend:
-```bash
-cd frontend
-npm install
-npm run dev
-```
+- **Backend:** Python, Django, Django REST Framework (DRF), Simple JWT, drf-spectacular, PostgreSQL, Redis, Argon2.
+- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS, Lucide Icons.
+- **Arxitektura:** Clean Architecture & SOLID tamoyillari asosidagi modulli tizim.
