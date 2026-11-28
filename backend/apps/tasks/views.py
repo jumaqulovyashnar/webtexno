@@ -16,7 +16,7 @@ from apps.tasks.serializers import (
     TaskCommentSerializer,
     TaskCommentCreateUpdateSerializer,
 )
-from common.permissions import CanManageTask, IsCommentAuthorOrReadOnly, IsAdminOrManager
+from common.permissions import CanManageTask, IsCommentAuthorOrReadOnly, IsAdminOrManager, IsAuthenticatedOrSwagger
 
 
 @extend_schema_view(
@@ -155,7 +155,7 @@ class TaskViewSet(viewsets.ModelViewSet):
 
 
 class TaskCommentDetailView(APIView):
-    permission_classes = [IsAuthenticated, IsCommentAuthorOrReadOnly]
+    permission_classes = [IsAuthenticatedOrSwagger, IsCommentAuthorOrReadOnly]
 
     def get_object(self, pk):
         try:
