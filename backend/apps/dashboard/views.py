@@ -1,35 +1,25 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from drf_spectacular.utils import extend_schema
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from apps.dashboard.services import DashboardService
+from apps.dashboard import services
 from apps.dashboard.serializers import DashboardSummarySerializer, DashboardTasksSerializer
 
 
-from common.permissions import IsAuthenticatedOrSwagger
-
-
 class DashboardSummaryView(APIView):
-    permission_classes = [IsAuthenticatedOrSwagger]
+    permission_classes = [IsAuthenticated]
 
-    @extend_schema(
-        responses={200: DashboardSummarySerializer},
-        summary="Dashboard statistikasi (Foydalanuvchi roliga mos analitika)"
-    )
+    @extend_schema(responses={200: DashboardSummarySerializer}, tags=['Dashboard'],
+                   summary="Rolga mos statistika (Admin — umumiy, Manager — o‘ziniki, Employee — o‘ziniki)")
     def get(self, request):
-        data = DashboardService.get_summary(request.user)
-        return Response(data, status=status.HTTP_200_OK)
+        return Response(DashboardSummarySerializer(services.get_summary(request.user)).data)
 
 
 class DashboardTasksView(APIView):
-    permission_classes = [IsAuthenticatedOrSwagger]
+    permission_classes = [IsAuthenticated]
 
-    @extend_schema(
-        responses={200: DashboardTasksSerializer},
-        summary="Dashboard so‘nggi va muddati o‘tgan topshiriqlar ro‘yxati"
-    )
+    @extend_schema(responses={200: DashboardTasksSerializer}, tags=['Dashboard'],
+                   summary="Oxirgi va muddati o‘tgan topshiriqlar (rolga mos)")
     def get(self, request):
-        data = DashboardService.get_dashboard_tasks(request.user)
-        return Response(data, status=status.HTTP_200_OK)
+        return Response(DashboardTasksSerializer(services.get_dashboard_tasks(request.user)).data)

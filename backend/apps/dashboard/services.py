@@ -1,111 +1,75 @@
-from typing import Dict, Any, List
-from django.utils import timezone
-from django.db.models import Count, Q
+"""
+Dashboard statistikasi. Barcha sonlar common.selectors dagi rolga mos
+querysetlardan olinadi, shuning uchun ro'yxat sahifalari bilan doim mos keladi.
+Kesh ishlatilmaydi: sonlar har doim yangi (bir nechta yengil COUNT so'rovi).
+"""
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
-from apps.tasks.models import Task, TaskStatus, TaskPriority
-from apps.clients.models import Client
-from apps.users.models import UserRole
-from common.cache import CacheService
+from django.db.models import Count
+from django.db.models.functions import TruncDate
+from django.utils import timezone
 
-User = get_user_model()
+from apps.tasks.models import TaskPriority, TaskStatus
+from common.permissions import is_admin
+from common.selectors import clients_for_user, overdue, tasks_for_user, visible_tasks
+
+DASHBOARD_LIST_SIZE = 8
 
 
-class DashboardService:
-    @staticmethod
-    def get_summary(user) -> Dict[str, Any]:
-        cache_key = f"dashboard_summary_{user.id}_{user.role}"
+def _counts_by(qs, field: str, choices) -> dict:
+    result = {value: 0 for value, _ in choices}
+    for row in qs.order_by().values(field).annotate(n=Count('id')):
+        result[row[field]] = row['n']
+    return result
 
-        def calculate():
-            now = timezone.now()
-            
-            # Asosiy QuerySetlar rol bo'yicha
-            clients_qs = Client.objects.all()
-            tasks_qs = Task.objects.all()
 
-            if user.role == UserRole.EMPLOYEE and not user.is_admin:
-                clients_qs = Client.objects.none()
-                tasks_qs = tasks_qs.filter(assigned_to=user)
-            elif user.role == UserRole.MANAGER and not user.is_admin:
-                clients_qs = clients_qs.filter(created_by=user)
-                tasks_qs = tasks_qs.filter(Q(created_by=user) | Q(assigned_to=user))
+def _last_7_days(qs) -> list[dict]:
+    today = timezone.localdate()
+    start = today - timedelta(days=6)
+    created = {
+        row['day']: row['n']
+        for row in qs.filter(created_at__date__gte=start)
+        .annotate(day=TruncDate('created_at')).order_by().values('day').annotate(n=Count('id'))
+    }
+    completed = {
+        row['day']: row['n']
+        for row in qs.filter(status=TaskStatus.COMPLETED, updated_at__date__gte=start)
+        .annotate(day=TruncDate('updated_at')).order_by().values('day').annotate(n=Count('id'))
+    }
+    days = [start + timedelta(days=i) for i in range(7)]
+    return [{'date': d, 'created': created.get(d, 0), 'completed': completed.get(d, 0)} for d in days]
 
-            total_clients = clients_qs.count()
-            total_tasks = tasks_qs.count()
 
-            # Statuslar bo'yicha
-            status_counts = tasks_qs.values('status').annotate(count=Count('id'))
-            status_map = {status[0]: 0 for status in TaskStatus.choices}
-            for item in status_counts:
-                status_map[item['status']] = item['count']
+def get_summary(user) -> dict:
+    tasks = visible_tasks(user)
+    clients = clients_for_user(user)
+    month_start = timezone.localdate().replace(day=1)
 
-            # Priority bo'yicha
-            priority_counts = tasks_qs.values('priority').annotate(count=Count('id'))
-            priority_map = {priority[0]: 0 for priority in TaskPriority.choices}
-            for item in priority_counts:
-                priority_map[item['priority']] = item['count']
+    by_status = _counts_by(tasks, 'status', TaskStatus.choices)
+    total_tasks = sum(by_status.values())
+    completed = by_status[TaskStatus.COMPLETED]
 
-            # Overdue topshiriqlar
-            overdue_count = tasks_qs.filter(
-                due_date__lt=now
-            ).exclude(
-                status__in=[TaskStatus.COMPLETED, TaskStatus.CANCELLED]
-            ).count()
+    return {
+        'role': user.role,
+        'total_clients': clients.count(),
+        'new_clients_this_month': clients.filter(created_at__date__gte=month_start).count(),
+        'total_tasks': total_tasks,
+        'tasks_by_status': by_status,
+        'tasks_by_priority': _counts_by(tasks, 'priority', TaskPriority.choices),
+        'overdue_tasks_count': overdue(tasks).count(),
+        'completed_tasks_count': completed,
+        'completion_rate': round(completed * 100 / total_tasks) if total_tasks else 0,
+        'tasks_last_7_days': _last_7_days(tasks),
+        'active_users_count': (
+            get_user_model().objects.filter(is_active=True).count() if is_admin(user) else None
+        ),
+    }
 
-            completed_count = status_map.get(TaskStatus.COMPLETED, 0)
 
-            active_users_count = None
-            if user.is_admin:
-                active_users_count = User.objects.filter(is_active=True).count()
-
-            return {
-                "role": user.role,
-                "total_clients": total_clients,
-                "total_tasks": total_tasks,
-                "tasks_by_status": status_map,
-                "tasks_by_priority": priority_map,
-                "overdue_tasks_count": overdue_count,
-                "completed_tasks_count": completed_count,
-                "active_users_count": active_users_count
-            }
-
-        return CacheService.get_or_set(cache_key, calculate, timeout=120)
-
-    @staticmethod
-    def get_dashboard_tasks(user) -> Dict[str, Any]:
-        now = timezone.now()
-        tasks_qs = Task.objects.select_related('client', 'assigned_to').all()
-
-        if user.role == UserRole.EMPLOYEE and not user.is_admin:
-            tasks_qs = tasks_qs.filter(assigned_to=user)
-        elif user.role == UserRole.MANAGER and not user.is_admin:
-            tasks_qs = tasks_qs.filter(Q(created_by=user) | Q(assigned_to=user))
-
-        recent_tasks = tasks_qs.order_by('-created_at')[:8]
-        overdue_tasks = tasks_qs.filter(
-            due_date__lt=now
-        ).exclude(
-            status__in=[TaskStatus.COMPLETED, TaskStatus.CANCELLED]
-        ).order_by('due_date')[:8]
-
-        def serialize(task_obj):
-            assigned_name = None
-            if task_obj.assigned_to:
-                name = f"{task_obj.assigned_to.first_name} {task_obj.assigned_to.last_name}".strip()
-                assigned_name = name or task_obj.assigned_to.email
-
-            return {
-                "id": task_obj.id,
-                "title": task_obj.title,
-                "status": task_obj.status,
-                "priority": task_obj.priority,
-                "client_name": task_obj.client.full_name if task_obj.client else "",
-                "assigned_to_name": assigned_name,
-                "due_date": task_obj.due_date,
-                "is_overdue": task_obj.is_overdue,
-                "created_at": task_obj.created_at
-            }
-
-        return {
-            "recent_tasks": [serialize(t) for t in recent_tasks],
-            "overdue_tasks": [serialize(t) for t in overdue_tasks]
-        }
+def get_dashboard_tasks(user) -> dict:
+    tasks = tasks_for_user(user)
+    return {
+        'recent_tasks': list(tasks.order_by('-created_at')[:DASHBOARD_LIST_SIZE]),
+        'overdue_tasks': list(overdue(tasks).order_by('due_date')[:DASHBOARD_LIST_SIZE]),
+    }

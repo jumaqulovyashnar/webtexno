@@ -2,37 +2,47 @@ stages:
   - test
   - build
 
-variables:
-  DOCKER_DRIVER: overlay2
-
 backend_test:
   stage: test
-  image: python:3.13-slim
+  image: python:3.12-slim
+  services:
+    - postgres:16-alpine
+  variables:
+    POSTGRES_DB: webtexno_crm
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DB_HOST: postgres
+    DB_NAME: webtexno_crm
+    DB_USER: postgres
+    DB_PASSWORD: postgres
+    USE_SQLITE: "False"
+    SECRET_KEY: ci-secret
   before_script:
     - cd backend
-    - apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev
     - pip install -r requirements.txt
   script:
     - python manage.py check
+    - python manage.py makemigrations --check --dry-run
     - python manage.py test
 
-frontend_test:
+frontend_build:
   stage: test
   image: node:20-alpine
   before_script:
     - cd frontend
     - npm ci || npm install
   script:
+    - npx tsc --noEmit
     - npm run build
 
-docker_compose_validate:
+docker_build:
   stage: build
   image: docker:24
   services:
-    - docker:dind
+    - docker:24-dind
   script:
-    - docker compose config
-  only:
-    - main
-    - develop
-    - merge_requests
+    - cp .env.example .env
+    - docker compose build
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

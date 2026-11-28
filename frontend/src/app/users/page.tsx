@@ -1,401 +1,237 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useMemo, useState } from 'react';
+import { Pencil, Plus, Search, UserCheck, UserX } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { useUserStore } from '@/store/useUserStore';
-import { userFormSchema, UserFormInput } from '@/lib/validations';
-import { User, UserRole } from '@/types';
-import { useAuth } from '@/context/AuthContext';
+import { UserFormModal } from '@/components/users/UserFormModal';
 import {
-  Plus,
-  User as UserIcon,
-  Shield,
-  Briefcase,
-  Check,
-  X,
-  Edit2,
-  AlertCircle,
-  ToggleLeft,
-  ToggleRight,
-} from 'lucide-react';
+  Avatar,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Input,
+  PageHeader,
+  PageLoader,
+  RoleBadge,
+  Select,
+} from '@/components/ui';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useFetch } from '@/hooks/useFetch';
+import { errorMessage, usersApi } from '@/lib/api';
+import { isAdmin } from '@/lib/permissions';
+import { cn, formatDate, ROLE_LABEL, USER_ROLES } from '@/lib/utils';
+import { useAuth } from '@/store/auth';
+import { toast } from '@/store/toast';
+import type { User } from '@/types';
+
+function ActiveBadge({ active }: { active: boolean }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+        active ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-600 bg-slate-800 text-slate-400',
+      )}
+    >
+      <span className={cn('h-1.5 w-1.5 rounded-full', active ? 'bg-emerald-400' : 'bg-slate-500')} />
+      {active ? 'Faol' : 'Nofaol'}
+    </span>
+  );
+}
 
 export default function UsersPage() {
-  const { user, isAdmin } = useAuth();
-  const router = useRouter();
-  const {
-    users,
-    isLoading,
-    error,
-    fetchUsers,
-    createUser,
-    updateUser,
-    toggleStatus,
-    clearError,
-  } = useUserStore();
+  const me = useAuth((s) => s.user);
+  const [searchInput, setSearchInput] = useState('');
+  const [role, setRole] = useState('');
+  const [active, setActive] = useState('');
+  const search = useDebounce(searchInput.trim());
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [toDeactivate, setToDeactivate] = useState<User | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<UserFormInput>({
-    resolver: zodResolver(userFormSchema),
-    defaultValues: {
-      email: '',
-      first_name: '',
-      last_name: '',
-      phone: '',
-      role: 'employee',
-      password: '',
-    },
-  });
+  const query = useMemo(() => ({ search, role, is_active: active, ordering: '-created_at' }), [search, role, active]);
+  const list = useFetch(() => usersApi.list(query), JSON.stringify(query), isAdmin(me));
 
-  useEffect(() => {
-    if (!isAdmin) {
-      router.push('/dashboard');
-      return;
-    }
-    fetchUsers();
-  }, [isAdmin, router, fetchUsers]);
+  const replace = (user: User) => list.setData((prev) => prev?.map((u) => (u.id === user.id ? user : u)));
 
-  const handleOpenCreate = () => {
-    setEditingUser(null);
-    clearError();
-    reset({
-      email: '',
-      first_name: '',
-      last_name: '',
-      phone: '',
-      role: 'employee',
-      password: '',
-    });
-    setModalOpen(true);
+  const openForm = (id: string | null) => {
+    setEditingId(id);
+    setFormOpen(true);
   };
 
-  const handleOpenEdit = (targetUser: User) => {
-    setEditingUser(targetUser);
-    clearError();
-    reset({
-      email: targetUser.email,
-      first_name: targetUser.first_name || '',
-      last_name: targetUser.last_name || '',
-      phone: targetUser.phone || '',
-      role: targetUser.role,
-      password: '',
-    });
-    setModalOpen(true);
-  };
-
-  const onSubmit = async (data: UserFormInput) => {
+  const deactivate = async () => {
+    if (!toDeactivate) return;
+    setBusyId(toDeactivate.id);
     try {
-      if (editingUser) {
-        const payload: any = {
-          first_name: data.first_name,
-          last_name: data.last_name,
-          phone: data.phone,
-          role: data.role,
-        };
-        if (data.password && data.password.length >= 6) {
-          payload.password = data.password;
-        }
-        await updateUser(editingUser.id, payload);
-      } else {
-        if (!data.email || !data.email.includes('@')) {
-          setError('email', { message: 'Yaroqli email kiriting' });
-          return;
-        }
-        if (!data.password || data.password.length < 6) {
-          setError('password', { message: 'Parol kamida 6 belgidan iborat bo‘lishi lozim' });
-          return;
-        }
-        await createUser(data);
-      }
-      setModalOpen(false);
-    } catch {
-      // error handled in store
+      replace(await usersApi.deactivate(toDeactivate.id)); // DELETE /users/{id}/ — soft
+      toast.success('Foydalanuvchi faolsizlantirildi');
+      setToDeactivate(null);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleToggleStatus = async (targetUser: User) => {
-    const nextStatus = !targetUser.is_active;
-    const actionName = nextStatus ? 'faollashtirish' : 'faolsizlantirish';
-    if (!confirm(`Foydalanuvchi ${targetUser.email} ni ${actionName}ni tasdiqlaysizmi?`)) {
-      return;
-    }
-
+  const activate = async (user: User) => {
+    setBusyId(user.id);
     try {
-      await toggleStatus(targetUser.id, nextStatus);
-    } catch (err: any) {
-      alert(err.message || 'Holatni o‘zgartirishda xatolik');
+      replace(await usersApi.setStatus(user.id, true)); // PATCH /users/{id}/status/
+      toast.success('Foydalanuvchi faollashtirildi');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const getRoleBadge = (role: UserRole) => {
-    switch (role) {
-      case 'admin':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <Shield className="w-3 h-3" /> Admin
-          </span>
-        );
-      case 'manager':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <Briefcase className="w-3 h-3" /> Manager
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-            <UserIcon className="w-3 h-3" /> Employee
-          </span>
-        );
-    }
-  };
+  const actions = (u: User) => (
+    <div className="flex items-center justify-end gap-1">
+      <IconButton label="Tahrirlash" onClick={() => openForm(u.id)}>
+        <Pencil className="h-4 w-4" />
+      </IconButton>
+      {u.id !== me?.id &&
+        (u.is_active ? (
+          <IconButton label="Faolsizlantirish" disabled={busyId === u.id} className="hover:bg-rose-500/10 hover:text-rose-300" onClick={() => setToDeactivate(u)}>
+            <UserX className="h-4 w-4" />
+          </IconButton>
+        ) : (
+          <IconButton label="Faollashtirish" disabled={busyId === u.id} className="hover:bg-emerald-500/10 hover:text-emerald-300" onClick={() => activate(u)}>
+            <UserCheck className="h-4 w-4" />
+          </IconButton>
+        ))}
+    </div>
+  );
+
+  const users = list.data;
 
   return (
-    <AppLayout title="Foydalanuvchilar va Xodimlar boshqaruvi">
-      <div className="space-y-6">
-        {/* Header bar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-white tracking-tight">
-              Tizim foydalanuvchilari ({users.length})
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Faqat Administrator uchun: xodimlarga rol berish, tahrirlash va faolsizlantirish
-            </p>
-          </div>
+    <AppLayout title="Foydalanuvchilar" roles={['admin']}>
+      <PageHeader
+        title="Foydalanuvchilar"
+        description="Xodimlarni yaratish, rol berish va faolsizlantirish"
+        actions={
+          <Button icon={<Plus className="h-4 w-4" />} onClick={() => openForm(null)}>
+            Yangi foydalanuvchi
+          </Button>
+        }
+      />
 
-          <button
-            onClick={handleOpenCreate}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-md shadow-blue-600/30 transition flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Foydalanuvchi qo‘shish</span>
-          </button>
+      <div className="card mb-4 grid grid-cols-1 gap-3 p-3 sm:grid-cols-3 sm:p-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <Input aria-label="Qidiruv" placeholder="Ism, email yoki telefon..." className="pl-9" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
-
-        {/* Global Error Banner */}
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Users Table */}
-        <div className="bg-[#0f172a] border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-900/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-4 sm:px-6">Foydalanuvchi</th>
-                  <th className="py-3.5 px-4">Telefon</th>
-                  <th className="py-3.5 px-4">Rol</th>
-                  <th className="py-3.5 px-4">Holat</th>
-                  <th className="py-3.5 px-4">Qo‘shilgan sana</th>
-                  <th className="py-3.5 px-4 text-right">Amallar</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80 text-xs">
-                {isLoading && users.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      Yuklanmoqda...
-                    </td>
-                  </tr>
-                ) : (
-                  users.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="py-3.5 px-4 sm:px-6">
-                        <div className="font-semibold text-white">
-                          {u.first_name} {u.last_name}
-                        </div>
-                        <div className="text-[11px] text-slate-400">{u.email}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-300">{u.phone || '—'}</td>
-                      <td className="py-3.5 px-4">{getRoleBadge(u.role)}</td>
-                      <td className="py-3.5 px-4">
-                        {u.is_active ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                            <Check className="w-3 h-3" /> Faol
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full">
-                            <X className="w-3 h-3" /> Nofaol
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-400">
-                        {new Date(u.created_at).toLocaleDateString('uz-UZ')}
-                      </td>
-                      <td className="py-3.5 px-4 text-right space-x-2">
-                        <button
-                          onClick={() => handleOpenEdit(u)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition"
-                          title="Tahrirlash"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleToggleStatus(u)}
-                          disabled={u.id === user?.id}
-                          className={`p-1.5 rounded-lg transition ${
-                            u.is_active
-                              ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/10'
-                              : 'text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10'
-                          } disabled:opacity-30`}
-                          title={u.is_active ? 'Faolsizlantirish' : 'Faollashtirish'}
-                        >
-                          {u.is_active ? (
-                            <ToggleRight className="w-4 h-4 text-emerald-400" />
-                          ) : (
-                            <ToggleLeft className="w-4 h-4 text-slate-500" />
-                          )}
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <Select aria-label="Rol" value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="">Barcha rollar</option>
+          {USER_ROLES.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABEL[r]}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Holat" value={active} onChange={(e) => setActive(e.target.value)}>
+          <option value="">Barcha holatlar</option>
+          <option value="true">Faol</option>
+          <option value="false">Nofaol</option>
+        </Select>
       </div>
 
-      {/* Modal with React Hook Form + Zod */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
-              <h3 className="text-sm font-bold text-white">
-                {editingUser ? 'Foydalanuvchini tahrirlash' : 'Yangi foydalanuvchi yaratish'}
-              </h3>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {error && (
-              <div className="m-6 mb-0 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Ism</label>
-                  <input
-                    type="text"
-                    {...register('first_name')}
-                    placeholder="Ism"
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Familiya</label>
-                  <input
-                    type="text"
-                    {...register('last_name')}
-                    placeholder="Familiya"
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              {!editingUser && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Email manzil *
-                  </label>
-                  <input
-                    type="email"
-                    {...register('email')}
-                    placeholder="xodim@webtexno.uz"
-                    className={`w-full bg-[#090d16] border ${
-                      errors.email ? 'border-rose-500' : 'border-slate-700'
-                    } rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500`}
-                  />
-                  {errors.email && (
-                    <p className="text-[11px] text-rose-400 mt-1">{String(errors.email?.message)}</p>
-                  )}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Telefon</label>
-                <input
-                  type="tel"
-                  {...register('phone')}
-                  placeholder="+998 90 123 45 67"
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Rolni belgilash *
-                </label>
-                <select
-                  {...register('role')}
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-                >
-                  <option value="employee">Employee (Xodim)</option>
-                  <option value="manager">Manager (Menejer)</option>
-                  <option value="admin">Admin (Administrator)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {editingUser ? 'Yangi parol (ixtiyoriy)' : 'Parol *'}
-                </label>
-                <input
-                  type="password"
-                  {...register('password')}
-                  placeholder={editingUser ? 'O‘zgartirish uchun kiriting' : 'Kamida 6 ta belgi'}
-                  className={`w-full bg-[#090d16] border ${
-                    errors.password ? 'border-rose-500' : 'border-slate-700'
-                  } rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500`}
-                />
-                {errors.password && (
-                  <p className="text-[11px] text-rose-400 mt-1">{String(errors.password?.message)}</p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                >
-                  Bekor qilish
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-md shadow-blue-600/30 transition"
-                >
-                  {isSubmitting ? 'Saqlanmoqda...' : 'Saqlash'}
-                </button>
-              </div>
-            </form>
+      <div className="card overflow-hidden">
+        {list.error ? (
+          <div className="p-4">
+            <ErrorState message={list.error} onRetry={list.reload} />
           </div>
-        </div>
-      )}
+        ) : !users ? (
+          <PageLoader />
+        ) : users.length === 0 ? (
+          <EmptyState title="Foydalanuvchi topilmadi" />
+        ) : (
+          <div className={list.loading ? 'opacity-60' : undefined}>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="border-b border-slate-800 bg-slate-900/50 text-xs uppercase tracking-wide text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Foydalanuvchi</th>
+                    <th className="hidden px-4 py-3 font-semibold lg:table-cell">Telefon</th>
+                    <th className="px-4 py-3 font-semibold">Rol</th>
+                    <th className="px-4 py-3 font-semibold">Holat</th>
+                    <th className="hidden px-4 py-3 font-semibold lg:table-cell">Qo‘shilgan</th>
+                    <th className="px-4 py-3 text-right font-semibold">Amallar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {users.map((u) => (
+                    <tr key={u.id} className={cn('hover:bg-slate-800/30', !u.is_active && 'opacity-60')}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={u.full_name} />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-100">
+                              {u.full_name}
+                              {u.id === me?.id && <span className="ml-1.5 text-xs text-blue-400">(siz)</span>}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">{u.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hidden px-4 py-3 text-slate-300 lg:table-cell">{u.phone || '—'}</td>
+                      <td className="px-4 py-3">
+                        <RoleBadge role={u.role} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <ActiveBadge active={u.is_active} />
+                      </td>
+                      <td className="hidden px-4 py-3 text-slate-400 lg:table-cell">{formatDate(u.created_at)}</td>
+                      <td className="px-4 py-3">{actions(u)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="divide-y divide-slate-800 md:hidden">
+              {users.map((u) => (
+                <li key={u.id} className={cn('flex items-center gap-3 p-4', !u.is_active && 'opacity-60')}>
+                  <Avatar name={u.full_name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-100">{u.full_name}</p>
+                    <p className="truncate text-xs text-slate-500">{u.email}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <RoleBadge role={u.role} />
+                      <ActiveBadge active={u.is_active} />
+                    </div>
+                  </div>
+                  {actions(u)}
+                </li>
+              ))}
+            </ul>
+            <p className="border-t border-slate-800 px-4 py-3 text-xs text-slate-400">Jami: {users.length} ta</p>
+          </div>
+        )}
+      </div>
+
+      <UserFormModal
+        open={formOpen}
+        userId={editingId}
+        onClose={() => setFormOpen(false)}
+        onSaved={(saved) => {
+          setFormOpen(false);
+          if (editingId) replace(saved);
+          else list.reload();
+        }}
+      />
+      <ConfirmDialog
+        open={!!toDeactivate}
+        title="Foydalanuvchini faolsizlantirish"
+        message={<>{toDeactivate?.full_name} tizimga kira olmaydi. Uning topshiriq va izohlari saqlanib qoladi.</>}
+        confirmText="Faolsizlantirish"
+        loading={!!toDeactivate && busyId === toDeactivate.id}
+        onConfirm={deactivate}
+        onClose={() => setToDeactivate(null)}
+      />
     </AppLayout>
   );
 }

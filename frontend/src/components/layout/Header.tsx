@@ -1,43 +1,26 @@
 'use client';
 
-import React from 'react';
-import { Menu, Calendar } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import { useAuth } from '@/store/auth';
+import { Avatar } from '@/components/ui';
 
-interface HeaderProps {
-  onMenuClick: () => void;
-  title: string;
-}
-
-export function Header({ onMenuClick, title }: HeaderProps) {
-  const today = new Date().toLocaleDateString('uz-UZ', {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-
+export function Header({ title, onMenu }: { title: string; onMenu: () => void }) {
+  const user = useAuth((s) => s.user);
   return (
-    <header className="h-16 bg-[#0d121f]/90 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={onMenuClick}
-          className="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition"
-          aria-label="Menyu"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-        <h1 className="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-2">
-          {title}
-        </h1>
-      </div>
-
-      <div className="flex items-center gap-3 sm:gap-4">
-        {/* Bugungi sana */}
-        <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 font-medium px-3 py-1.5 rounded-lg bg-slate-900/60 border border-slate-800/60">
-          <Calendar className="w-3.5 h-3.5 text-blue-400" />
-          <span>{today}</span>
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-800 bg-[#070b14]/85 px-3 backdrop-blur-xl sm:px-6 xl:px-8">
+      <button aria-label="Menyuni ochish" onClick={onMenu} className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 lg:hidden">
+        <Menu className="h-5 w-5" />
+      </button>
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-300 sm:text-base">{title}</p>
+      {user && (
+        <div className="flex items-center gap-2.5">
+          <div className="hidden text-right sm:block">
+            <p className="text-sm font-semibold leading-tight text-white">{user.full_name}</p>
+            <p className="text-[11px] capitalize text-slate-500">{user.role}</p>
+          </div>
+          <Avatar name={user.full_name} />
         </div>
-      </div>
+      )}
     </header>
   );
 }

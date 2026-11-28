@@ -1,191 +1,129 @@
-from django.db import models
-from rest_framework import viewsets, status
-from rest_framework.views import APIView
-from rest_framework.response import Response
+from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
-from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiResponse
+from rest_framework.response import Response
 
+from apps.tasks.filters import PRIORITY_RANK, TaskFilter
 from apps.tasks.models import Task, TaskComment
 from apps.tasks.serializers import (
-    TaskSerializer,
-    TaskCreateSerializer,
-    TaskUpdateSerializer,
-    TaskStatusUpdateSerializer,
-    TaskAssignUpdateSerializer,
+    TaskAssignSerializer,
     TaskCommentSerializer,
-    TaskCommentCreateUpdateSerializer,
+    TaskSerializer,
+    TaskStatusSerializer,
+    TaskWriteSerializer,
 )
-from common.permissions import CanManageTask, IsCommentAuthorOrReadOnly, IsAdminOrManager, IsAuthenticatedOrSwagger
+from common.permissions import IsCommentAuthor, TaskPermission
+from common.selectors import tasks_for_user, visible_tasks
+from common.serializers import MessageSerializer
 
 
 @extend_schema_view(
-    list=extend_schema(summary="Topshiriqlar ro‘yxati (RBAC filtrlash, qidiruv va sahifalash bilan)"),
-    create=extend_schema(summary="Yangi topshiriq yaratish (Admin va Menejer)"),
-    retrieve=extend_schema(summary="Topshiriq tafsilotlarini olish"),
-    update=extend_schema(summary="Topshiriqni to‘liq yangilash"),
-    partial_update=extend_schema(summary="Topshiriqni qisman yangilash"),
-    destroy=extend_schema(summary="Topshiriqni o‘chirish")
+    list=extend_schema(summary="Topshiriqlar (rolga mos, filtr, qidiruv, saralash, pagination)"),
+    create=extend_schema(summary="Topshiriq yaratish (Admin, Manager)", request=TaskWriteSerializer,
+                         responses={201: TaskSerializer}),
+    retrieve=extend_schema(summary="Topshiriq tafsiloti"),
+    update=extend_schema(summary="Topshiriqni tahrirlash (Admin yoki yaratgan Manager)",
+                         request=TaskWriteSerializer, responses={200: TaskSerializer}),
+    partial_update=extend_schema(summary="Topshiriqni qisman tahrirlash (Admin yoki yaratgan Manager)",
+                                 request=TaskWriteSerializer, responses={200: TaskSerializer}),
+    destroy=extend_schema(summary="Topshiriqni o‘chirish (Admin yoki yaratgan Manager)",
+                          responses={200: MessageSerializer}),
 )
 class TaskViewSet(viewsets.ModelViewSet):
-    permission_classes = [CanManageTask]
-    filterset_fields = ['status', 'priority', 'assigned_to', 'client']
+    permission_classes = [TaskPermission]
+    filterset_class = TaskFilter
     search_fields = ['title', 'description', 'client__full_name', 'client__company_name']
-    ordering_fields = ['created_at', 'due_date', 'priority', 'status', 'title']
+    ordering_fields = ['created_at', 'updated_at', 'due_date', 'priority_rank', 'status', 'title']
     ordering = ['-created_at']
 
-    def get_permissions(self):
-        if hasattr(self, 'action') and self.action:
-            action_func = getattr(self, self.action, None)
-            if action_func and hasattr(action_func, 'permission_classes') and action_func.permission_classes is not None:
-                return [p() for p in action_func.permission_classes]
-        return [p() for p in self.permission_classes]
-
     def get_queryset(self):
-        user = self.request.user
-        if not user or not user.is_authenticated:
+        if getattr(self, 'swagger_fake_view', False):  # Swagger sxema generatsiyasi
             return Task.objects.none()
-
-        qs = Task.objects.select_related('client', 'assigned_to', 'created_by').annotate(
-            comments_count_annotated=models.Count('comments')
-        )
-
-        # RBAC:
-        # Admin: barcha topshiriqlar
-        # Manager: o'zi yaratgan yoki o'ziga biriktirilgan topshiriqlar
-        # Employee: faqat o'ziga biriktirilgan topshiriqlar
-        if user.role == 'admin' or user.is_superuser:
-            return qs
-        elif user.role == 'manager':
-            return qs.filter(models.Q(created_by=user) | models.Q(assigned_to=user))
-        else:
-            return qs.filter(assigned_to=user)
+        return tasks_for_user(self.request.user).annotate(priority_rank=PRIORITY_RANK)
 
     def get_serializer_class(self):
-        if self.action == 'create':
-            return TaskCreateSerializer
-        elif self.action in ['update', 'partial_update']:
-            return TaskUpdateSerializer
+        if self.action in ('create', 'update', 'partial_update'):
+            return TaskWriteSerializer
         return TaskSerializer
 
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def _fresh(self, task):
+        """Annotatsiyalar (comments_count) bilan qayta o'qish — bitta so'rov, N+1 yo'q."""
+        return TaskSerializer(self.get_queryset().get(pk=task.pk), context=self.get_serializer_context()).data
+
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data, context={'request': request})
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        task = serializer.save()
-        return Response(TaskSerializer(task).data, status=status.HTTP_201_CREATED)
+        self.perform_create(serializer)
+        return Response(self._fresh(serializer.instance), status=status.HTTP_201_CREATED)
 
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop('partial', False)
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer = self.get_serializer(self.get_object(), data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
-        task = serializer.save()
-        return Response(TaskSerializer(task).data, status=status.HTTP_200_OK)
+        serializer.save()
+        return Response(self._fresh(serializer.instance))
 
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if request.user.role == 'employee':
-            return Response(
-                {'detail': "Topshiriqni o‘chirish huquqiga ega emassiz."},
-                status=status.HTTP_403_FORBIDDEN
-            )
-        instance.delete()
-        return Response(
-            {'success': True, 'message': 'Topshiriq muvaffaqiyatli o‘chirildi.'},
-            status=status.HTTP_200_OK
-        )
+        self.get_object().delete()
+        return Response({'success': True, 'message': "Topshiriq muvaffaqiyatli o‘chirildi."})
 
-    @extend_schema(
-        request=TaskStatusUpdateSerializer,
-        responses={200: TaskSerializer},
-        summary="Topshiriq statusini o‘zgartirish (Admin, Manager yoki biriktirilgan Xodim)"
-    )
+    @extend_schema(request=TaskStatusSerializer, responses={200: TaskSerializer},
+                   summary="Statusni o‘zgartirish (Admin, yaratgan Manager yoki biriktirilgan xodim)")
     @action(detail=True, methods=['patch'], url_path='status')
     def status(self, request, pk=None):
         task = self.get_object()
-        user = request.user
-
-        # Ruxsat tekshiruvi: Xodim faqat o'ziga biriktirilgan topshiriq statusini o'zgartira oladi
-        if user.role == 'employee' and task.assigned_to_id != user.id:
-            return Response(
-                {'detail': "Faqat o‘zingizga biriktirilgan topshiriq statusini o‘zgartirishingiz mumkin."},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
-        serializer = TaskStatusUpdateSerializer(data=request.data)
+        serializer = TaskStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         task.status = serializer.validated_data['status']
         task.save(update_fields=['status', 'updated_at'])
-        return Response(TaskSerializer(task).data, status=status.HTTP_200_OK)
+        return Response(self._fresh(task))
 
-    @extend_schema(
-        request=TaskAssignUpdateSerializer,
-        responses={200: TaskSerializer},
-        summary="Topshiriqni xodimga biriktirish / o‘zgartirish (Faqat Admin va Menejer)"
-    )
-    @action(detail=True, methods=['patch'], url_path='assign', permission_classes=[IsAdminOrManager])
+    @extend_schema(request=TaskAssignSerializer, responses={200: TaskSerializer},
+                   summary="Xodimga biriktirish (Admin yoki yaratgan Manager)")
+    @action(detail=True, methods=['patch'], url_path='assign')
     def assign(self, request, pk=None):
         task = self.get_object()
-        serializer = TaskAssignUpdateSerializer(data=request.data)
+        serializer = TaskAssignSerializer(data=request.data, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
-        task.assigned_to = serializer.validated_data.get('assigned_to_id')
+        task.assigned_to = serializer.validated_data['assigned_to_id']
         task.save(update_fields=['assigned_to', 'updated_at'])
-        return Response(TaskSerializer(task).data, status=status.HTTP_200_OK)
+        return Response(self._fresh(task))
 
-    @extend_schema(
-        request=TaskCommentCreateUpdateSerializer,
-        responses={200: TaskCommentSerializer(many=True), 201: TaskCommentSerializer},
-        summary="Topshiriq izohlarini ko‘rish va yangi izoh qo‘shish"
-    )
-    @action(detail=True, methods=['get', 'post'], url_path='comments')
+    @extend_schema(methods=['GET'], responses={200: TaskCommentSerializer(many=True)},
+                   summary="Topshiriq izohlari")
+    @extend_schema(methods=['POST'], request=TaskCommentSerializer, responses={201: TaskCommentSerializer},
+                   summary="Izoh qo‘shish (topshiriqqa kirish huquqi bor har qanday rol)")
+    @action(detail=True, methods=['get', 'post'], url_path='comments', pagination_class=None)
     def comments(self, request, pk=None):
         task = self.get_object()
         if request.method == 'GET':
-            comments = task.comments.select_related('user').order_by('created_at')
-            return Response(TaskCommentSerializer(comments, many=True).data, status=status.HTTP_200_OK)
-        else:
-            serializer = TaskCommentCreateUpdateSerializer(data=request.data)
-            serializer.is_valid(raise_exception=True)
-            comment = TaskComment.objects.create(
-                task=task,
-                user=request.user,
-                comment=serializer.validated_data['comment']
-            )
-            return Response(TaskCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
-
-
-class TaskCommentDetailView(APIView):
-    permission_classes = [IsAuthenticatedOrSwagger, IsCommentAuthorOrReadOnly]
-
-    def get_object(self, pk):
-        try:
-            comment = TaskComment.objects.select_related('user').get(id=pk)
-            self.check_object_permissions(self.request, comment)
-            return comment
-        except TaskComment.DoesNotExist:
-            return None
-
-    @extend_schema(
-        request=TaskCommentCreateUpdateSerializer,
-        responses={200: TaskCommentSerializer},
-        summary="Izohni tahrirlash (Faqat muallif)"
-    )
-    def patch(self, request, pk):
-        comment = self.get_object(pk)
-        if not comment:
-            return Response({'detail': "Izoh topilmadi."}, status=status.HTTP_404_NOT_FOUND)
-        serializer = TaskCommentCreateUpdateSerializer(comment, data=request.data, partial=True)
+            qs = task.comments.select_related('user').order_by('created_at')
+            return Response(TaskCommentSerializer(qs, many=True).data)
+        serializer = TaskCommentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(TaskCommentSerializer(comment).data, status=status.HTTP_200_OK)
+        serializer.save(task=task, user=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    @extend_schema(
-        responses={200: OpenApiResponse(description="Izoh o'chirildi")},
-        summary="Izohni o‘chirish (Faqat muallif yoki Admin)"
-    )
-    def delete(self, request, pk):
-        comment = self.get_object(pk)
-        if not comment:
-            return Response({'detail': "Izoh topilmadi."}, status=status.HTTP_404_NOT_FOUND)
-        comment.delete()
-        return Response({'success': True, 'message': "Izoh muvaffaqiyatli o‘chirildi."}, status=status.HTTP_200_OK)
+
+@extend_schema_view(
+    patch=extend_schema(summary="Izohni tahrirlash (faqat muallif)"),
+    put=extend_schema(summary="Izohni tahrirlash (faqat muallif)"),
+    delete=extend_schema(summary="Izohni o‘chirish (faqat muallif)", responses={200: MessageSerializer}),
+)
+class TaskCommentDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
+    serializer_class = TaskCommentSerializer
+    permission_classes = [IsAuthenticated, IsCommentAuthor]
+
+    def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return TaskComment.objects.none()
+        # Faqat foydalanuvchi ko'ra oladigan topshiriqlarning izohlari
+        return TaskComment.objects.select_related('user').filter(task__in=visible_tasks(self.request.user))
+
+    def destroy(self, request, *args, **kwargs):
+        self.get_object().delete()
+        return Response({'success': True, 'message': "Izoh muvaffaqiyatli o‘chirildi."})

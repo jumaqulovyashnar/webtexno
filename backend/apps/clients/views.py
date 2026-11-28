@@ -1,53 +1,43 @@
-from rest_framework import viewsets, status
-from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import viewsets
+from rest_framework.response import Response
 
+from apps.clients.filters import ClientFilter
 from apps.clients.models import Client
-from apps.clients.serializers import ClientSerializer, ClientCreateUpdateSerializer
-from common.permissions import CanManageClient
+from apps.clients.serializers import ClientSerializer
+from common.permissions import ClientPermission
+from common.selectors import clients_for_user
+from common.serializers import MessageSerializer
 
 
 @extend_schema_view(
-    list=extend_schema(summary="Mijozlar ro‘yxati (qidiruv, saralash va sahifalash bilan)"),
-    create=extend_schema(summary="Yangi mijoz yaratish (Admin va Menejer)"),
-    retrieve=extend_schema(summary="Mijoz tafsilotlarini olish"),
-    update=extend_schema(summary="Mijoz ma‘lumotlarini to‘liq yangilash"),
-    partial_update=extend_schema(summary="Mijoz ma‘lumotlarini qisman yangilash"),
-    destroy=extend_schema(summary="Mijozni xavfsiz o‘chirish (soft delete)")
+    list=extend_schema(summary="Mijozlar ro‘yxati (qidiruv, filtr, saralash, pagination)"),
+    create=extend_schema(summary="Mijoz yaratish (Admin, Manager)"),
+    retrieve=extend_schema(summary="Mijoz tafsiloti"),
+    update=extend_schema(summary="Mijozni tahrirlash (Admin yoki yaratgan Manager)"),
+    partial_update=extend_schema(summary="Mijozni qisman tahrirlash (Admin yoki yaratgan Manager)"),
+    destroy=extend_schema(summary="Mijozni o‘chirish — soft delete", responses={200: MessageSerializer}),
 )
 class ClientViewSet(viewsets.ModelViewSet):
-    queryset = Client.objects.filter(is_deleted=False).select_related('created_by')
-    permission_classes = [CanManageClient]
-    search_fields = ['full_name', 'company_name', 'phone', 'email']
+    """
+    Ko'rinish: Admin — hammasi, Manager — o'zi yaratganlar,
+    Employee — o'ziga biriktirilgan topshiriqlarning mijozlari (faqat o'qish).
+    """
+    serializer_class = ClientSerializer
+    permission_classes = [ClientPermission]
+    filterset_class = ClientFilter
+    search_fields = ['full_name', 'phone', 'email', 'company_name']
     ordering_fields = ['created_at', 'full_name', 'company_name']
     ordering = ['-created_at']
 
-    def get_serializer_class(self):
-        if self.action in ['create', 'update', 'partial_update']:
-            return ClientCreateUpdateSerializer
-        return ClientSerializer
+    def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):  # Swagger sxema generatsiyasi
+            return Client.objects.none()
+        return clients_for_user(self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        return Response(ClientSerializer(serializer.instance).data, status=status.HTTP_201_CREATED)
-
-    def update(self, request, *args, **kwargs):
-        partial = kwargs.pop('partial', False)
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        return Response(ClientSerializer(serializer.instance).data, status=status.HTTP_200_OK)
-
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        instance.soft_delete()
-        return Response(
-            {'success': True, 'message': 'Mijoz muvaffaqiyatli o‘chirildi.'},
-            status=status.HTTP_200_OK
-        )
+        self.get_object().soft_delete()
+        return Response({'success': True, 'message': "Mijoz muvaffaqiyatli o‘chirildi."})
