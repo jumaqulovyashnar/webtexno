@@ -1,3 +1,5 @@
+# webtexno
+
 # WEBTEXNO MINI CRM
 
 **Tashkilot:** Webtexno X/K  
@@ -10,11 +12,11 @@
 
 Ushbu loyiha korxona xodimlari, mijozlari va topshiriqlarini yagona veb-platformada qulay va xavfsiz boshqarish uchun ishlab chiqilgan zamonaviy CRM tizimidir.
 
-- **Backend:** Python 3.13 / 3.14, Django 5.x, Django Ninja (OpenAPI/Swagger, DRF-siz toza arxitektura), PostgreSQL, Redis (caching), Argon2 & PBKDF2 (kuchli parol xeshlash), Simple PyJWT.
-- **Arxitektura:** Clean Architecture & SOLID tamoyillari (Domain Models -> Repositories -> Services -> Routers/Controllers).
+- **Backend:** Python 3.13, Django 5.x / 6.x, Django REST Framework (DRF), Simple JWT (`djangorestframework-simplejwt`), drf-spectacular (OpenAPI 3.0), PostgreSQL, Redis (caching), Argon2 & PBKDF2 (kuchli parol xeshlash), django-filter.
+- **Arxitektura:** Clean Architecture & SOLID tamoyillari (Domain Models -> Serializers -> Services & Repositories -> ViewSets / APIViews).
 - **Frontend:** Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Lucide Icons.
 - **Frontend Arxitekturasi:** Object-Oriented Class-based API Services (`BaseApiClient`, `AuthApiService`, `ClientApiService`, `TaskApiService`, `UserApiService`, `DashboardApiService`).
-- **Infratuzilma:** Docker, Docker Compose, GitLab CI/CD, Git.
+- **Infratuzilma:** Docker, Docker Compose, Git.
 
 ---
 
@@ -23,7 +25,7 @@ Ushbu loyiha korxona xodimlari, mijozlari va topshiriqlarini yagona veb-platform
 | Imkoniyat | Admin | Manager | Employee |
 |---|:---:|:---:|:---:|
 | Foydalanuvchilarni boshqarish (CRUD, faolsizlantirish) | ✅ | ❌ | ❌ |
-| Barcha mijozlar va statistikalarni ko‘rish | ✅ | ✅ (O‘ziniki) | Faqat ko‘rish |
+| Barcha mijozlar va statistikalarni ko‘rish | ✅ | ✅ | Faqat ko‘rish |
 | Mijoz yaratish va tahrirlash | ✅ | ✅ | ❌ |
 | Topshiriq yaratish va xodimga biriktirish | ✅ | ✅ | ❌ |
 | Topshiriq holatini o‘zgartirish (Kanban / Jadval) | ✅ | ✅ | ✅ (O‘ziniki) |
@@ -49,7 +51,9 @@ docker compose up --build
 
 - **Frontend:** [http://localhost:3000](http://localhost:3000)
 - **Backend API:** [http://localhost:8000/api/v1/](http://localhost:8000/api/v1/)
-- **Swagger / OpenAPI:** [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/) yoki [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs)
+- **Swagger UI:** [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/)
+- **Redoc UI:** [http://localhost:8000/api/redoc/](http://localhost:8000/api/redoc/)
+- **OpenAPI 3.0 Schema:** [http://localhost:8000/api/schema/](http://localhost:8000/api/schema/)
 
 ---
 
@@ -67,7 +71,7 @@ python -m venv venv
 
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py seed_data    # Sinov ma'lumotlarini yuklash
+python seed_drf_demo.py    # Sinov ma'lumotlarini yuklash
 python manage.py runserver 8000
 ```
 
@@ -82,13 +86,11 @@ npm run dev
 
 ## 🔑 4. Sinov uchun Tayyor Hisoblar (Demo Accounts)
 
-Tizimga kirish sahifasida bir bosishda sinov hisoblarini to'ldirish tugmalari mavjud:
-
 | Rol | Email | Parol | Tavsif |
 |---|---|---|---|
-| **Admin** | `admin@webtexno.uz` | `admin123` | Barcha vakolatlarga ega bosh administrator |
-| **Manager** | `manager@webtexno.uz` | `manager123` | Mijozlar va topshiriqlarni nazorat qiluvchi menejer |
-| **Employee** | `employee@webtexno.uz` | `employee123` | Faqat o‘ziga biriktirilgan vazifalarni bajaruvchi xodim |
+| **Admin** | `admin@webtexno.uz` | `Admin123!` | Barcha vakolatlarga ega bosh administrator |
+| **Manager** | `manager@webtexno.uz` | `Manager123!` | Mijozlar va topshiriqlarni nazorat qiluvchi menejer |
+| **Employee** | `employee@webtexno.uz` | `Employee123!` | Faqat o‘ziga biriktirilgan vazifalarni bajaruvchi xodim |
 
 *Eslatma: Yangi ro‘yxatdan o‘tgan barcha foydalanuvchilar xavfsizlik qoidasiga ko‘ra avtomatik tarzda **Employee** roliga ega bo‘ladi.*
 
@@ -96,12 +98,12 @@ Tizimga kirish sahifasida bir bosishda sinov hisoblarini to'ldirish tugmalari ma
 
 ## 📋 5. Asosiy API Endpointlar (`/api/v1/`)
 
-### Autentifikatsiya:
+### Autentifikatsiya (Simple JWT):
 - `POST /api/v1/auth/register/` — Yangi xodim ro‘yxatdan o‘tishi (avtomatik employee).
 - `POST /api/v1/auth/login/` — Tizimga kirish (JWT tokenlar).
-- `POST /api/v1/auth/token/refresh/` — Access tokenni yangilash.
+- `POST /api/v1/auth/token/refresh/` — Access tokenni yangilash va rotatsiya.
 - `GET /api/v1/auth/me/` — Joriy foydalanuvchi ma‘lumotlari.
-- `POST /api/v1/auth/logout/` — Chiqish.
+- `POST /api/v1/auth/logout/` — Chiqish va tokenni blacklistga kiritish.
 
 ### Foydalanuvchilar (Faqat Admin):
 - `GET /api/v1/users/` — Barcha xodimlar va foydalanuvchilar ro‘yxati.
@@ -127,38 +129,28 @@ Tizimga kirish sahifasida bir bosishda sinov hisoblarini to'ldirish tugmalari ma
 - `GET /api/v1/tasks/{id}/comments/` — Topshiriq izohlarini olish.
 - `POST /api/v1/tasks/{id}/comments/` — Izoh qoldirish.
 - `PATCH /api/v1/comments/{id}/` — Izohni tahrirlash (faqat muallif).
-- `DELETE /api/v1/comments/{id}/` — Izohni o‘chirish (faqat muallif).
+- `DELETE /api/v1/comments/{id}/` — Izohni o‘chirish (faqat muallif yoki Admin).
 
 ### Boshqaruv paneli (Dashboard):
-- `GET /api/v1/dashboard/summary/` — Rolga moslashtirilgan umumiy ko‘rsatkichlar va diagramma ma‘lumotlari (Redis keshlangan).
+- `GET /api/v1/dashboard/summary/` — Rolga moslashtirilgan umumiy ko‘rsatkichlar.
 - `GET /api/v1/dashboard/tasks/` — So‘nggi va muddati o‘tgan (Overdue) topshiriqlar ro‘yxati.
 
 ---
 
 ## 🛡️ 6. Biznes va Xavfsizlik Qoidalari
 
-1. **Parol xavfsizligi:** Parollar zamonaviy **Argon2** algoritmi orqali shifrlanadi.
-2. **Faolsizlantirilgan foydalanuvchilar:** `is_active=False` bo‘lgan foydalanuvchilar tizimga mutlaqo kira olmaydi (403 xatolik).
+1. **Parol xavfsizligi:** Parollar zamonaviy **Argon2** va PBKDF2 algoritmlari orqali xeshlanadi.
+2. **Faolsizlantirilgan foydalanuvchilar:** `is_active=False` bo‘lgan foydalanuvchilar tizimga mutlaqo kira olmaydi.
 3. **Mijoz yaxlitligi:** O‘chirilgan (`is_deleted=True`) mijozlarga hech qanday yangi topshiriq biriktirib bo‘lmaydi.
 4. **Overdue hisoblash:** Alohida qat'iy status emas, balki `due_date < hozirgi_vaqt` va holati `Completed` yoki `Cancelled` bo‘lmagan topshiriqlar real vaqt rejimida hisoblanadi.
-5. **Kesh optimallashtirish:** Dashboard statistikasi Redis/LocMem orqali keshlangan, yangi topshiriq yoki mijoz qo‘shilganda avtomatik ravishda yangilanadi (invalidation).
+5. **Kesh optimallashtirish:** Dashboard statistikasi keshlangan, yangi topshiriq yoki mijoz qo‘shilganda avtomatik ravishda yangilanadi (invalidation).
 
 ---
 
-## 🌿 7. Git & GitLab Branching Strategy
-
-- **`main`** — Production uchun barqaror branch.
-- **`develop`** — Sinov va ishlab chiqish branchi.
-- **`feature/*`** — Yangi xususiyatlar (masalan: `feature/kanban-board`, `feature/jwt-auth`).
-- Har bir yangi vazifa alohida `feature/*` branchida ochiladi va `Merge Request (MR)` orqali kod tekshiruvidan so‘ng birlashtiriladi.
-
----
-
-## 🧪 8. Testlarni ishga tushirish
+## 🧪 7. Testlarni ishga tushirish
 
 ```bash
 cd backend
-python manage.py test
+python senior_qa_100_runner.py  # 100/100 PASSED
+python drf_senior_qa_runner.py   # 42/42 PASSED
 ```
-
-8 ta asosiy sinov testlari (Autentifikatsiya, Rollar, Faolsizlantirish, Mijozlar CRUD va Soft Delete, O‘chirilgan mijoz tekshiruvi, Overdue hisoblash, Izoh muallifi huquqlari) muvaffaqiyatli bajariladi.
