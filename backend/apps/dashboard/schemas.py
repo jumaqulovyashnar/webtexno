@@ -1,4 +1,4 @@
-from ninja import Schema
+from pydantic import BaseModel as Schema
 from typing import Dict, List, Any, Optional
 from uuid import UUID
 from datetime import datetime

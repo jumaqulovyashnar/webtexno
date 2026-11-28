@@ -1,6 +1,5 @@
 import re
-from ninja import Schema
-from pydantic import Field, field_validator
+from pydantic import BaseModel as Schema, Field, field_validator
 from typing import Optional, List
 from uuid import UUID
 from datetime import datetime

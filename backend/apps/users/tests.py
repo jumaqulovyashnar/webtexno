@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from apps.users.models import UserRole
 from apps.users.services import AuthService, UserService
 from apps.users.schemas import RegisterSchema, LoginSchema
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
 
 User = get_user_model()
 

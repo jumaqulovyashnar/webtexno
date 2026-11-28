@@ -1,7 +1,7 @@
 import math
 from typing import Dict, Any, Optional
 from uuid import UUID
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
 from apps.clients.repositories import ClientRepository
 from apps.clients.schemas import ClientCreateSchema, ClientUpdateSchema
 from apps.users.models import UserRole

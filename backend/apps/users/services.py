@@ -5,7 +5,7 @@ from apps.users.repositories import UserRepository
 from apps.users.models import UserRole
 from apps.users.schemas import RegisterSchema, LoginSchema, UserCreateSchema, UserUpdateSchema
 from common.security import JWTService
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
 
 
 class AuthService:

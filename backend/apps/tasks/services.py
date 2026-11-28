@@ -1,7 +1,7 @@
 import math
 from typing import Dict, Any, Optional
 from uuid import UUID
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
 from apps.tasks.repositories import TaskRepository, CommentRepository
 from apps.tasks.schemas import (
     TaskCreateSchema, TaskUpdateSchema, TaskStatusUpdateSchema,

@@ -4,7 +4,7 @@ from apps.users.models import UserRole
 from apps.clients.models import Client
 from apps.clients.services import ClientService
 from apps.clients.schemas import ClientCreateSchema
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
 
 User = get_user_model()
 

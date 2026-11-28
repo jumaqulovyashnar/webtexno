@@ -26,8 +26,8 @@ from apps.tasks.schemas import TaskCreateSchema, TaskUpdateSchema, TaskStatusUpd
 from apps.dashboard.services import DashboardService
 from common.security import JWTService
 from common.cache import CacheService
-from core.api import api
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
+from drf_spectacular.generators import SchemaGenerator
 
 User = get_user_model()
 
@@ -187,24 +187,29 @@ def run_100_tests():
     run_case(10, "TC-010", "Auth & JWT", "JWT access token contains sub, email, role, token_type claims", tc010)
 
     def tc011(s):
-        from common.auth import JWTAuth
+        from rest_framework_simplejwt.authentication import JWTAuthentication
+        from rest_framework_simplejwt.tokens import RefreshToken
         from django.test import RequestFactory
         factory = RequestFactory()
-        token = JWTService.generate_access_token(str(s.employee.id), s.employee.email, s.employee.role)
-        req = factory.get('/api/v1/auth/me/')
-        auth_handler = JWTAuth()
-        user = auth_handler.authenticate(req, token)
+        token = str(RefreshToken.for_user(s.employee).access_token)
+        req = factory.get('/api/v1/auth/me/', HTTP_AUTHORIZATION=f'Bearer {token}')
+        auth_handler = JWTAuthentication()
+        user, validated_token = auth_handler.authenticate(req)
         assert user.id == s.employee.id
-    run_case(11, "TC-011", "Auth & JWT", "JWTAuth authenticates request and attaches user object", tc011)
+    run_case(11, "TC-011", "Auth & JWT", "SimpleJWT authenticates request and attaches user object", tc011)
 
     def tc012(s):
-        from common.auth import JWTAuth
+        from rest_framework_simplejwt.authentication import JWTAuthentication
+        from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken
         from django.test import RequestFactory
         factory = RequestFactory()
-        req = factory.get('/api/v1/auth/me/')
-        auth_handler = JWTAuth()
-        user = auth_handler.authenticate(req, "tampered.jwt.token")
-        assert user is None, "Tampered token must return None"
+        req = factory.get('/api/v1/auth/me/', HTTP_AUTHORIZATION='Bearer tampered.jwt.token')
+        auth_handler = JWTAuthentication()
+        try:
+            res = auth_handler.authenticate(req)
+            assert res is None
+        except (AuthenticationFailed, InvalidToken):
+            pass
     run_case(12, "TC-012", "Auth & JWT", "Tampered or invalid JWT signature rejected", tc012)
 
     def tc013(s):
@@ -787,13 +792,16 @@ def run_100_tests():
     # MODULE 9: OPENAPI & SWAGGER SPECIFICATION (TC-092 - TC-096)
     # =========================================================================
     def tc092(s):
-        schema = api.get_openapi_schema()
-        assert schema["openapi"] == "3.1.0"
+        generator = SchemaGenerator()
+        schema = generator.get_schema()
+        assert schema["openapi"].startswith("3.0")
         assert schema["info"]["title"] == "Webtexno Mini CRM API"
-    run_case(92, "TC-092", "OpenAPI", "OpenAPI 3.1.0 schema generated with correct project metadata", tc092)
+    run_case(92, "TC-092", "OpenAPI", "OpenAPI 3.0.3 schema generated via drf-spectacular", tc092)
 
     def tc093(s):
-        paths = api.get_openapi_schema()["paths"]
+        generator = SchemaGenerator()
+        schema = generator.get_schema()
+        paths = schema["paths"]
         expected = [
             "/api/v1/auth/register/", "/api/v1/auth/login/", "/api/v1/auth/token/refresh/",
             "/api/v1/users/", "/api/v1/clients/", "/api/v1/tasks/",
@@ -801,16 +809,17 @@ def run_100_tests():
         ]
         for ep in expected:
             assert ep in paths, f"Path {ep} missing in OpenAPI schema"
-    run_case(93, "TC-093", "OpenAPI", "All primary REST resource paths registered in OpenAPI document", tc093)
+    run_case(93, "TC-093", "OpenAPI", "All primary REST resource paths registered in drf-spectacular OpenAPI document", tc093)
 
     def tc094(s):
         client = HttpClient()
         resp = client.get('/api/docs/')
-        assert resp.status_code in [200, 302], "Swagger redirect must return 200 or 302"
-    run_case(94, "TC-094", "OpenAPI", "Convenience Swagger URL /api/docs/ routes to /api/v1/docs", tc094)
+        assert resp.status_code == 200, "Swagger UI /api/docs/ must return 200"
+    run_case(94, "TC-094", "OpenAPI", "drf-spectacular Swagger UI /api/docs/ returns 200 OK", tc094)
 
     def tc095(s):
-        schema = api.get_openapi_schema()
+        generator = SchemaGenerator()
+        schema = generator.get_schema()
         components = schema.get("components", {})
         security_schemes = components.get("securitySchemes", {})
         assert any("bearer" in str(k).lower() or "jwt" in str(k).lower() or "bearer" in str(v).lower() for k, v in security_schemes.items())
@@ -819,8 +828,8 @@ def run_100_tests():
     def tc096(s):
         import sys
         loaded_modules = sys.modules.keys()
-        assert not any("rest_framework" in m for m in loaded_modules), "DRF must not be imported in runtime"
-    run_case(96, "TC-096", "Architecture", "Zero DRF dependency: runtime is 100% pure Django Ninja", tc096)
+        assert not any("ninja" in m.split('.') for m in loaded_modules), "Django Ninja must not be imported in active runtime"
+    run_case(96, "TC-096", "Architecture", "Zero Ninja dependency: runtime is 100% pure DRF + drf-spectacular", tc096)
 
     # =========================================================================
     # MODULE 10: FRONTEND, ZOD, ZUSTAND & SYSTEM INTEGRITY (TC-097 - TC-100)

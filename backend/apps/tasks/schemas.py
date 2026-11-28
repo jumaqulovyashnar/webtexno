@@ -1,5 +1,4 @@
-from ninja import Schema
-from pydantic import Field
+from pydantic import BaseModel as Schema, Field
 from typing import Optional, List
 from uuid import UUID
 from datetime import datetime

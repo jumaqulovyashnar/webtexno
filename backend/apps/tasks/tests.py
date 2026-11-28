@@ -7,7 +7,7 @@ from apps.clients.models import Client
 from apps.tasks.models import Task, TaskStatus, TaskPriority
 from apps.tasks.services import TaskService, CommentService
 from apps.tasks.schemas import TaskCreateSchema, CommentCreateSchema
-from ninja.errors import HttpError
+from common.exceptions import ServiceHttpError as HttpError
 
 User = get_user_model()
 

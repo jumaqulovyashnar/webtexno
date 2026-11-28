@@ -44,8 +44,8 @@ export default function LandingPage() {
           <Zap className="w-4 h-4" />
         </div>
         <div>
-          <p className="text-[11px] font-bold text-white">8.1ms Tezlik</p>
-          <p className="text-[10px] text-slate-400">Django Ninja High Speed API</p>
+          <p className="text-[11px] font-bold text-white">Interaktiv Kanban</p>
+          <p className="text-[10px] text-slate-400">Topshiriqlar oqimi va nazorati</p>
         </div>
       </div>
 
@@ -54,8 +54,8 @@ export default function LandingPage() {
           <ShieldCheck className="w-4 h-4" />
         </div>
         <div>
-          <p className="text-[11px] font-bold text-white">Argon2 + PyJWT</p>
-          <p className="text-[10px] text-slate-400">Harbiy darajadagi xavfsizlik</p>
+          <p className="text-[11px] font-bold text-white">Rolli boshqaruv</p>
+          <p className="text-[10px] text-slate-400">Admin, Menejer va Xodim huquqlari</p>
         </div>
       </div>
 
